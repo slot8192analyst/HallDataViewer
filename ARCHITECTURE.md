@@ -183,7 +183,7 @@ webapp/
 | **bottomsheet.js** | ~90 | **ボトムシート（ハーフモーダル）共通モジュール**。画面下部からスライドインする軽量シート。既存 `.app-modal` とは別系統で、DOM を動的生成する（partials に依存しない）。バッジ設定（日別・凹み推移・狙い台）の表示に共用。DESIGN.md 準拠（`--bg-elevated`・角丸8px・`--transition-normal`・44pxタップターゲット） | `BottomSheet`（IIFE: `create(id, {title})` → `setContent / open / close / isOpen / onOpen`、`get(id)`） |
 | **daily-state.js** | ~327 | **日別タブの状態管理**。localStorage + URL と双方向同期。`setState`で再描画をバッチ | `DailyState`（`get/setState/init/applyDefaultDate`） |
 | **daily.js** | ~2400 | **日別データページ**本体。テーブル描画、数値フィルター、タグ、表示列、バッジ、末尾統計、一括タグ付け、狙い台モーダル起動。バッジ設定はボトムシート（ensureDailyBadgeSheet）で表示 | `filterAndRender`, `setupDailyEventListeners`, `initDailyMachineFilter`, `dailyFilterGroups` |
-| **aim.js** | ~971 | **狙い台シート（AimSheet）**。日別タブのモーダルから起動。PC=HTML5 Drag&Drop／スマホ=長押しドラッグ＋タップメニューで凹み台を「最優先／優先／その他」ゾーンに区分け。💀🥇💀🥈💀🥉表記、機種除外（プリセット一括）、html2canvasで1枚画像出力。保存は localStorage（自動）＋**Cloudflare D1**（作成者ごとに upsert・他人のシート読込／削除）。Worker URL は `AIM_API_URL` 定数。凹み判定（バッジ）設定はボトムシート（ensureAimBadgeSheet） | `AimSheet`（IIFE） |
+| **aim.js** | ~971 | **狙い台シート（AimSheet）**。日別タブのモーダルから起動。PC=HTML5 Drag&Drop／スマホ=長押しドラッグ＋タップメニューで凹み台を「最優先／優先／その他」ゾーンに区分け。💀🥇💀🥈💀🥉表記、機種除外（プリセット一括）、html2canvasで1枚画像出力。保存は localStorage（自動）＋**Cloudflare D1**（作成者ごとに upsert・他人のシート読込／削除）。Worker URL は `AIM_API_URL` 定数。凹み判定設定・機種ごとの凹み日数（標準/2〜7日の列へドラッグ or タップで割り振り。`state.daysByMachine`）・機種の表示/除外は1つの開閉パネル（`#aimSettingsPanel` / `toggleSettingsPanel`）に統合 | `AimSheet`（IIFE） |
 | **memo.js** | ~300 | **着席メモ**。日別タブのメモ列セルタップで起動する小モーダル（SeatMemo.openEditor）。記録者/日付/台/設定をその場で記録・共有 | `SeatMemo`（IIFE） |
 | **analysis.js** | ~1218 | **解析タブ**（旧データトレンド。ファイル名のみ analysis に改称、内部の関数・変数名は trend 由来のまま）。期間集計（台別/機種別、合計/平均）、Chart.jsグラフ、3段キャッシュ最適化。凹み推移タブのバッジ設定はボトムシート（ensureKubiBadgeSheet） | `loadTrendData`, `setupTrendEventListeners`, `initTrendMachineFilter`, `trendCache`, `activeTrendFilters` |
 | **calendar.js** | ~885 | **カレンダータブ**。月間集計、イベント表示、累積差枚推移グラフ、日別タブへ遷移 | `renderCalendar`, `setupCalendarEventListeners`, `navigateToDailyData` |
@@ -264,7 +264,7 @@ webapp/
 - **集計内訳の可視化**: 直近の計算で使った窓情報を `_lastWindowInfo` に保持。`renderWindowInfo(idPrefix)` で「計算に使った日（範囲・チップ）／除外日／未ロード日」を設定シート内に描画する。`getLastWindowInfo()` で内訳を取得可能
 - **集計期間**は選択式（1〜15日、`MIN_DAYS`〜`MAX_DAYS`）。iOS Safari では `<select>` がネイティブホイールになる
 - 設定は `localStorage`。設定変更後は**手動で再計算ボタン**が必要（日別タブ）
-- **設定UIはボトムシート**（`BottomSheet`）で表示。日別＝`ensureDailyBadgeSheet`、凹み推移＝`ensureKubiBadgeSheet`、狙い台＝`ensureAimBadgeSheet`。いずれも `MachineBadge.renderSettingsHtml(idPrefix)` を共用（接頭辞: `dailyMb` / `kubiMb` / `aimMb`）
+- **設定UIはボトムシート**（`BottomSheet`）で表示。日別＝`ensureDailyBadgeSheet`、凹み推移＝`ensureKubiBadgeSheet`、狙い台＝開閉パネル `#aimSettingsPanel`（`renderBadgeSettings`、ボトムシートではない）。いずれも `MachineBadge.renderSettingsHtml(idPrefix)` を共用（接頭辞: `dailyMb` / `kubiMb` / `aimMb`）
 
 ### 狙い台シート（`aim.js` / `AimSheet`）
 - 日別タブの「狙い台作成」モーダルから起動、またはホームから直接 `#aim` へ遷移可能。凹み台（💀）を「最優先 / 優先 / その他」の3ゾーンに区分けし、1枚画像（html2canvas）として出力
@@ -367,7 +367,7 @@ webapp/
 - `board.js` の `startEdit` 内のキャンセル処理に `null` 参照の可能性がある（`list.closest('.promo-memo')` の戻り値を `loadPosts` に渡している箇所）。現状は `reloadByBoard` で回避しているが、将来の改修時に注意。
 - ボトムシートのスタイルは `machinebadge.css` に同梱している（`.bottom-sheet` 系）。バッジ以外の用途でボトムシートを使う場合は、独立CSS（例: `bottomsheet.css`）への切り出しを検討すること。
 - 機種内バッジの「1台設置機種はバッジ非付与」への変更に伴い、旧・横断グループ方式のロジック（`singleUnitItems` 集約）は `assignBadges` から削除済み。`assignBadgesForTrend`（解析の集計タブ）は従来どおり機種内順位のみで、台数別ロジック・1台非付与・未ロード検知は非対象。
-- 旧バッジ設定モーダル（`partials/daily.html` の `#badgeModal`、`partials/analysis.html` の `#kubiBadgeModal`、`partials/aim.html` の `#aimBadgePanel`）はボトムシート化に伴い**HTMLごと削除済み**。現行のバッジ設定UIは `BottomSheet`（日別: `ensureDailyBadgeSheet` / `dailyMb*`、狙い台: `ensureAimBadgeSheet` / `aimMb*`、解析: `ensureKubiBadgeSheet`）に一本化されている。開閉ボタン（`#openBadgeModal` / `#aimBadgeToggle` / `#openKubiBadgeSettings`）はシートを開く役割で残置。
+- 旧バッジ設定モーダル（`partials/daily.html` の `#badgeModal`、`partials/analysis.html` の `#kubiBadgeModal`、`partials/aim.html` の `#aimBadgePanel`）はボトムシート化に伴い**HTMLごと削除済み**。現行のバッジ設定UIは `BottomSheet`（日別: `ensureDailyBadgeSheet` / `dailyMb*`、狙い台: 開閉パネル `#aimSettingsPanel` / `aimMb*`、解析: `ensureKubiBadgeSheet`）に一本化されている。開閉ボタン（`#openBadgeModal` / `#aimSettingsToggle` / `#openKubiBadgeSettings`）はシートを開く役割で残置。
 - 日別タブのテーブルは機種名・台番号の2列を左固定（CSS `position: sticky`）している。固定は列名クラス（`.col-fixed-machine` / `.col-fixed-unit`）ベースで、`js/daily.js` の `fixedColClass()` がヘッダ・セル生成時にクラスを付与する。**機種名列の `width` と台番号列の `left` は必ず同値**にすること（`css/daily.css` セクション1の既定 / スマホ≤480 / PC≥769 の3箇所にペアで存在）。ズレると2列が重なる。また sticky セルは背景が透けるため、`--bg-elevated` のフォールバック背景＋行縞（even/odd）背景を固定セルに明示している。
 - 機種名・台番号の2列は表示列フィルタ（表示列モーダル）から除外され常時表示になる（`js/daily.js` の `ALWAYS_VISIBLE_COLUMNS`）。チェックボックスに出さず、`updateVisibleColumns` / `initColumnSelector` で必ず `visibleColumns` に含めるよう保証している。
 

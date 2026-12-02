@@ -13,6 +13,8 @@
 //   perUnit[機種名_kubi]    … 個別バッジの手動ゾーン上書き（基準日をまたいで保持）
 //   excluded[機種名_kubi]   … 個別バッジの「狙わない」グレーアウト
 //   order[zoneId]          … ゾーン内の機種並び順（機種名ベース）
+//   daysByMachine[機種名]   … 機種ごとの凹み判定日数（2〜7）。キー無し=「標準」（共通設定の集計期間）。
+//                            設定パネル（凹み設定＋機種の表示/除外）内の「機種ごとの凹み日数」ボードで割り振る。
 //   同一機種で同一kubiの台は存在しない前提（kubiキーは衝突しない）。
 //
 //   loadState() はページ初期化時（setupEvents）に一度だけ。render() では呼ばない。
@@ -53,6 +55,7 @@ var AimSheet = (function() {
     var UNPLACED = 'unplaced';
 
     var KUBI_RANKS = [1, 2, 3, 4, 5];
+    var DENT_DAYS = [2, 3, 4, 5, 6, 7];   // 機種ごとに選べる凹み判定日数（列の並び順）
     var LONGPRESS_MS = 350;
     var MOVE_TOLERANCE = 10;
 
@@ -98,6 +101,7 @@ var AimSheet = (function() {
         hiddenMachines: {},
         hiddenRanksByPreset: {},
         order: {},
+        daysByMachine: {},
         schemaVersion: SCHEMA_VERSION
     };
 
@@ -117,7 +121,8 @@ var AimSheet = (function() {
         perUnit: {},
         excluded: {},
         hiddenMachines: {},
-        hiddenRanksByPreset: {}
+        hiddenRanksByPreset: {},
+        daysByMachine: {}
     };
     var reviewSheetSel = '__current__';
     var reviewCloudCache = {};
@@ -130,8 +135,20 @@ var AimSheet = (function() {
             hiddenMachines: state.hiddenMachines,
             hiddenRanksByPreset: state.hiddenRanksByPreset,
             order: state.order,
+            daysByMachine: state.daysByMachine,
             schemaVersion: SCHEMA_VERSION
         };
+    }
+
+    // 機種別日数マップの正規化（2〜7以外は捨てる）。クラウド/ローカルの不正値対策。
+    function sanitizeDaysMap(src) {
+        var out = {};
+        if (!src || typeof src !== 'object') return out;
+        Object.keys(src).forEach(function(m) {
+            var d = parseInt(src[m], 10);
+            if (DENT_DAYS.indexOf(d) !== -1) out[m] = d;
+        });
+        return out;
     }
     function applyPersist(p) {
         if (!p || typeof p !== 'object') return;
@@ -155,6 +172,7 @@ var AimSheet = (function() {
         }
         state.hiddenRanksByPreset = migratedHidden;
         state.order          = p.order          || {};
+        state.daysByMachine  = sanitizeDaysMap(p.daysByMachine);   // 旧シートは無し=全機種「標準」
         state.schemaVersion  = SCHEMA_VERSION;   // 取り込んだら最新版として扱う
     }
 
@@ -162,6 +180,7 @@ var AimSheet = (function() {
         state.placement = {}; state.perUnit = {}; state.excluded = {};
         state.hiddenMachines = {};
         state.hiddenRanksByPreset = {}; state.order = {};
+        state.daysByMachine = {};
         state.schemaVersion = SCHEMA_VERSION;
     }
 
@@ -251,9 +270,8 @@ var AimSheet = (function() {
         .then(function(res) {
             if (res && res.data) {
                 applyPersist(res.data);
-                rebuildVisible();
                 saveState();
-                renderBoard();
+                render();   // 機種別日数が変わりうるのでバッジから再計算
                 toast('☁️ ' + targetAuthor + ' さんのシートを読み込みました');
             }
         })
@@ -348,7 +366,10 @@ var AimSheet = (function() {
         var files = aimSortedFiles();
         var idx = files.indexOf(file);
         if (idx === -1) idx = 0;
+        // 標準日数と、機種別に選べる最大日数(7)の大きいほうぶんを先読みする
+        // （振り返りで読むクラウドシートの機種別日数は事前に分からないため固定で見る）
         var days = (typeof MachineBadge !== 'undefined') ? MachineBadge.getBadgeDays() : 7;
+        days = Math.max(days, DENT_DAYS[DENT_DAYS.length - 1]);
         var windowFiles = files.slice(idx, idx + days + 1);
 
         var monthsToLoad = {};
@@ -449,6 +470,30 @@ var AimSheet = (function() {
 
     // ========== 作成: データ構築 ==========
 
+    // 機種ごとの凹み日数（daysMap[機種名]、無ければ標準=共通設定の集計期間）でバッジを付与する。
+    // assignBadges は機種内ランキングなので、日数が同じ機種ごとにまとめて計算して結合する。
+    // 標準日数のグループを最後に計算し、MachineBadge の「集計に使った日」表示が標準日数の窓になるようにする。
+    function assignBadgesPerMachine(rawData, file, daysMap) {
+        var stdDays = MachineBadge.getBadgeDays();
+        var col = MachineBadge.getTargetColumn();
+        var groups = {};
+        rawData.forEach(function(r) {
+            var d = (daysMap && daysMap[r['機種名']]) || stdDays;
+            if (!groups[d]) groups[d] = [];
+            groups[d].push(r);
+        });
+        var keys = Object.keys(groups).map(Number).sort(function(a, b) {
+            if (a === stdDays) return 1;
+            if (b === stdDays) return -1;
+            return a - b;
+        });
+        var out = [];
+        keys.forEach(function(d) {
+            out = out.concat(MachineBadge.assignBadges(groups[d], file, dataCache, col, { badgeDays: d }));
+        });
+        return out;
+    }
+
     function buildData() {
         builtRaw = {};
         machinePresetMap = null;
@@ -460,7 +505,7 @@ var AimSheet = (function() {
 
         var rawData = dataCache[currentFile].map(function(r) { return Object.assign({}, r); });
         if (typeof addMechanicalRateToData === 'function') rawData = addMechanicalRateToData(rawData);
-        var badged = MachineBadge.assignBadges(rawData, currentFile, dataCache, MachineBadge.getTargetColumn());
+        var badged = assignBadgesPerMachine(rawData, currentFile, state.daysByMachine);
 
         badged.forEach(function(row) {
             var mb = row['_machineBadge'];
@@ -588,6 +633,7 @@ var AimSheet = (function() {
             + '<div class="aim-card-head">'
             + '<span class="aim-card-grip" aria-hidden="true">⠿</span>'
             + '<span class="aim-card-name">' + escapeHtml(shortNameOf(machine)) + '</span>'
+            + (state.daysByMachine[machine] ? '<span class="aim-card-days" title="この機種の凹み判定日数">' + state.daysByMachine[machine] + '日</span>' : '')
             + '</div>'
             + '<div class="aim-card-chips">' + chips + '</div>'
             + '</div>';
@@ -640,7 +686,8 @@ var AimSheet = (function() {
         var base = (typeof MachineBadge !== 'undefined' && MachineBadge.getBadgeBase() === 'prev') ? '前日基準' : '当日含む';
         var col  = (typeof MachineBadge !== 'undefined') ? MachineBadge.getTargetColumn() : '差枚';
         var meta = document.getElementById('aimMeta');
-        if (meta) meta.textContent = dateLabel + ' / 凹み判定: ' + days + '日累積・' + base + '・' + col;
+        var custom = Object.keys(state.daysByMachine).filter(function(m) { return builtRaw[m] !== undefined; }).length;
+        if (meta) meta.textContent = dateLabel + ' / 凹み判定: ' + days + '日累積' + (custom ? '（機種別' + custom + '機種）' : '') + '・' + base + '・' + col;
     }
 
     function toggleRankForPreset(presetKey, rank) {
@@ -657,51 +704,226 @@ var AimSheet = (function() {
         toggleRankForPreset(presetKey, 3);
     }
 
-    // ========== 凹み判定（バッジ）設定：ボトムシート ==========
+    // ========== 設定パネル（凹み設定 + 機種ごとの凹み日数 + 機種の表示/除外） ==========
+    // 旧「凹み判定設定（ボトムシート）」と「機種の表示/除外パネル」を1つの開閉ウィンドウに統合。
+    //   ① 凹み判定（MachineBadge 共通UI。集計期間=標準の日数）
+    //   ② 機種ごとの凹み日数（標準 / 2〜7日 の列へ機種を割り振る）
+    //   ③ 機種の表示/除外（プリセット一括・個別チェック・凹み順位の表示切替）
 
-    var _aimBadgeSheet = null;
+    var daysDrag = null;   // 日数ボードで掴んでいる機種名（作成ボードの drag とは独立）
 
-    function ensureAimBadgeSheet() {
-        if (_aimBadgeSheet) return _aimBadgeSheet;
-        if (typeof BottomSheet === 'undefined' || typeof MachineBadge === 'undefined') return null;
+    function isSettingsPanelOpen() {
+        var panel = document.getElementById('aimSettingsPanel');
+        return !!(panel && panel.classList.contains('open'));
+    }
 
-        _aimBadgeSheet = BottomSheet.create('aimBadgeSheet', { title: '💀 凹み判定設定' });
-
-        var html =
-            '<div class="mb-sheet-hint">基準日を含む直近N日間の累積差枚（またはG数）で凹み台（💀）を判定します。変更すると即座に再計算されます。</div>'
-            + MachineBadge.renderSettingsHtml('aimMb');
-
-        _aimBadgeSheet.setContent(html);
-
+    // 凹み判定設定フォームを描画してイベントを張る。
+    // 日別タブなど他所で設定が変わっていても最新値が出るよう、パネルを開くたびに描画し直す。
+    function renderBadgeSettings() {
+        var mount = document.getElementById('aimBadgeSettings');
+        if (!mount || typeof MachineBadge === 'undefined') return;
+        mount.innerHTML = MachineBadge.renderSettingsHtml('aimMb', { daysLabel: '標準の集計期間' });
         MachineBadge.setupSettingsEvents('aimMb', function() {
-            // 設定変更 → 再ビルド＆再描画。render 完了後に内訳を更新する。
-            render().then(function() {
-                MachineBadge.renderWindowInfo('aimMb');
+            // 設定変更 → 再ビルド＆再描画（必要なら追加月のデータもロード）
+            render();
+        });
+        MachineBadge.renderWindowInfo('aimMb');
+    }
+
+    // パネルが開いているときだけ、機種一覧に依存する2セクションを描き直す
+    function refreshPanelBody() {
+        if (!isSettingsPanelOpen()) return;
+        renderDaysBoard();
+        renderHiddenList();
+    }
+
+    function toggleSettingsPanel() {
+        var panel = document.getElementById('aimSettingsPanel');
+        if (!panel) return;
+        var open = panel.classList.toggle('open');
+        var btn = document.getElementById('aimSettingsToggle');
+        if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+            renderBadgeSettings();
+            renderDaysBoard();
+            renderHiddenList();
+        }
+    }
+
+    // 機種ごとの台数（設置台数）を返す関数を作る
+    function machineInstallCounter() {
+        var countMap = {};
+        currentMachineOptions().forEach(function(o) {
+            if (o && o.value !== undefined) countMap[o.value] = (o.count !== undefined ? o.count : 0);
+        });
+        return function(m) {
+            return (countMap[m] !== undefined) ? countMap[m] : (builtRaw[m] ? builtRaw[m].length : 0);
+        };
+    }
+
+    // ---- ② 機種ごとの凹み日数ボード ----
+
+    function renderDaysBoard() {
+        var el = document.getElementById('aimDaysBoard');
+        if (!el) return;
+
+        var all = Object.keys(builtRaw);
+        if (all.length === 0) {
+            el.innerHTML = '<div class="aim-zone-empty">対象機種がありません</div>';
+            return;
+        }
+
+        var installCount = machineInstallCounter();
+        var stdDays = (typeof MachineBadge !== 'undefined') ? MachineBadge.getBadgeDays() : 7;
+
+        // 0=標準列。以降 2〜7日
+        var cols = [{ days: 0, label: '標準（' + stdDays + '日）' }].concat(DENT_DAYS.map(function(d) {
+            return { days: d, label: d + '日' };
+        }));
+        var byCol = {};
+        cols.forEach(function(c) { byCol[c.days] = []; });
+
+        var hiddenCnt = 0;
+        all.forEach(function(m) {
+            if (state.hiddenMachines[m]) { hiddenCnt++; return; }   // 除外中の機種は割り振り対象外
+            var d = state.daysByMachine[m] || 0;
+            (byCol[d] || byCol[0]).push(m);
+        });
+
+        var html = cols.map(function(c) {
+            var machines = byCol[c.days].slice().sort(function(a, b) {
+                var diff = installCount(b) - installCount(a);
+                if (diff !== 0) return diff;
+                return shortNameOf(a).localeCompare(shortNameOf(b), 'ja');
+            });
+            var chips = machines.map(function(m) {
+                return '<span class="aim-days-chip" draggable="true" data-machine="' + escapeAttr(m) + '"'
+                    + ' title="' + escapeAttr(m) + '">'
+                    + '<span class="aim-days-chip-name">' + escapeHtml(shortNameOf(m)) + '</span>'
+                    + '<span class="aim-days-chip-count">' + installCount(m) + '台</span>'
+                    + '</span>';
+            }).join('');
+            var empty = machines.length === 0 ? '<div class="aim-zone-empty">ここにドラッグ</div>' : '';
+            return '<div class="aim-days-col' + (c.days === 0 ? ' aim-days-col-std' : '') + '">'
+                + '<div class="aim-days-col-head">'
+                + '<span class="aim-days-col-label">' + c.label + '</span>'
+                + '<span class="aim-zone-count">' + machines.length + '機種</span>'
+                + '</div>'
+                + '<div class="aim-days-col-body" data-days="' + c.days + '">' + chips + empty + '</div>'
+                + '</div>';
+        }).join('');
+
+        if (hiddenCnt > 0) {
+            html += '<div class="aim-days-note">除外中の ' + hiddenCnt + ' 機種はここに出ません（下の「機種の表示/除外」で戻せます）</div>';
+        }
+        el.innerHTML = html;
+
+        el.querySelectorAll('.aim-days-chip').forEach(function(chip) {
+            chip.addEventListener('dragstart', function(e) {
+                daysDrag = chip.dataset.machine;
+                e.dataTransfer.effectAllowed = 'move';
+                try { e.dataTransfer.setData('text/plain', daysDrag); } catch (ex) {}
+                chip.classList.add('aim-dragging');
+            });
+            chip.addEventListener('dragend', function() {
+                chip.classList.remove('aim-dragging');
+                clearDaysOver();
+                daysDrag = null;
+            });
+            // タップ/クリック → 日数メニュー（スマホ用。PCでも使える）
+            chip.addEventListener('click', function(e) {
+                openDaysMenu(chip, { clientX: e.clientX, clientY: e.clientY });
             });
         });
 
-        _aimBadgeSheet.onOpen(function() {
-            // 開いた時点の最新の計算内訳を反映
-            MachineBadge.renderWindowInfo('aimMb');
+        el.querySelectorAll('.aim-days-col-body').forEach(function(body) {
+            body.addEventListener('dragover', function(e) {
+                if (daysDrag === null) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                body.classList.add('aim-zone-over');
+            });
+            body.addEventListener('dragleave', function(e) {
+                if (!body.contains(e.relatedTarget)) body.classList.remove('aim-zone-over');
+            });
+            body.addEventListener('drop', function(e) {
+                e.preventDefault();
+                var m = daysDrag;
+                daysDrag = null;
+                clearDaysOver();
+                if (m === null) return;
+                setMachineDays([m], parseInt(body.dataset.days, 10) || 0);
+            });
         });
-
-        return _aimBadgeSheet;
     }
 
-    // renderBadgePanel: 呼び出し互換のため名前を残し、ボトムシート初期化に委譲
-    function renderBadgePanel() {
-        ensureAimBadgeSheet();
+    function clearDaysOver() {
+        var board = document.getElementById('aimDaysBoard');
+        if (!board) return;
+        board.querySelectorAll('.aim-zone-over').forEach(function(z) { z.classList.remove('aim-zone-over'); });
     }
 
-    // 旧: パネル開閉 → ボトムシートの開閉に変更
-    function toggleBadgePanel() {
-        var sheet = ensureAimBadgeSheet();
-        if (sheet) sheet.open();
+    // 機種群の凹み日数を一括設定（days=0 は「標準」に戻す）。1回だけ再計算する。
+    function setMachineDays(machines, days) {
+        var changed = false;
+        machines.forEach(function(m) {
+            var cur = state.daysByMachine[m] || 0;
+            if (cur === days) return;
+            if (days) state.daysByMachine[m] = days;
+            else delete state.daysByMachine[m];
+            changed = true;
+        });
+        if (!changed) return;
+        saveState();
+        recompute();
     }
 
-    // ========== 機種除外パネル ==========
+    // 日数メニュー（機種チップをタップ）。見た目は作成ボードのカードメニューと共通。
+    function openDaysMenu(chipEl, point) {
+        closeCardMenu();
+        var machine = chipEl.dataset.machine;
+        var cur = state.daysByMachine[machine] || 0;
+        var stdDays = (typeof MachineBadge !== 'undefined') ? MachineBadge.getBadgeDays() : 7;
 
-    function renderHiddenPanel() { renderHiddenList(); }
+        var menu = document.createElement('div');
+        menu.className = 'aim-card-menu'; menu.id = 'aimCardMenu';
+        var title = document.createElement('div');
+        title.className = 'aim-card-menu-title';
+        title.textContent = shortNameOf(machine) + ' の凹み日数';
+        menu.appendChild(title);
+
+        var targets = [{ days: 0, label: '標準（' + stdDays + '日）' }].concat(DENT_DAYS.map(function(d) {
+            return { days: d, label: d + '日' };
+        }));
+        targets.forEach(function(t) {
+            var btn = document.createElement('button');
+            btn.className = 'aim-card-menu-item' + (t.days === cur ? ' current' : '');
+            btn.textContent = (t.days === cur ? '✓ ' : '') + t.label;
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (t.days !== cur) setMachineDays([machine], t.days);
+                closeCardMenu();
+            });
+            menu.appendChild(btn);
+        });
+        showFloatingMenu(menu, point);
+    }
+
+    // メニューを画面内に収めて表示し、外側クリックで閉じるよう登録
+    function showFloatingMenu(menu, point) {
+        document.body.appendChild(menu);
+        var px = point && point.clientX ? point.clientX : (window.innerWidth / 2);
+        var py = point && point.clientY ? point.clientY : (window.innerHeight / 2);
+        var mw = menu.offsetWidth, mh = menu.offsetHeight;
+        menu.style.left = Math.max(8, Math.min(px, window.innerWidth - mw - 8)) + 'px';
+        menu.style.top  = Math.max(8, Math.min(py, window.innerHeight - mh - 8)) + 'px';
+        setTimeout(function() {
+            document.addEventListener('click', onDocClickCloseMenu, true);
+            document.addEventListener('touchstart', onDocClickCloseMenu, true);
+        }, 0);
+    }
+
+    // ========== ③ 機種の表示/除外 ==========
 
     function applyPresetToHidden(presetId, hide) {
         if (presetId === OTHER_PRESET_KEY) {
@@ -713,7 +935,7 @@ var AimSheet = (function() {
             });
             rebuildVisible();
             saveState();
-            renderHiddenList();
+            refreshPanelBody();
             renderBoard();
             return;
         }
@@ -730,7 +952,7 @@ var AimSheet = (function() {
         });
         rebuildVisible();
         saveState();
-        renderHiddenList();
+        refreshPanelBody();
         renderBoard();
     }
 
@@ -781,6 +1003,19 @@ var AimSheet = (function() {
             });
         });
 
+        var groupByKey = {};
+        groups.forEach(function(g) { groupByKey[g.key] = g; });
+        var stdDays = (typeof MachineBadge !== 'undefined') ? MachineBadge.getBadgeDays() : 7;
+
+        // グループ内の凹み日数が全機種同じならその値、混在なら 'mixed'
+        function groupDaysValue(g) {
+            var first = state.daysByMachine[g.machines[0]] || 0;
+            for (var i = 1; i < g.machines.length; i++) {
+                if ((state.daysByMachine[g.machines[i]] || 0) !== first) return 'mixed';
+            }
+            return first;
+        }
+
         var html = groups.map(function(g) {
             var r3On = isRankVisibleForPresetKey(g.key, 3, state);
             var r4On = isRankVisibleForPresetKey(g.key, 4, state);
@@ -792,8 +1027,19 @@ var AimSheet = (function() {
                 return '<button class="' + cls + '" data-preset="' + escapeAttr(g.key) + '" data-rank="' + rank + '">' + label + '</button>';
             };
 
+            var gv = groupDaysValue(g);
+            var daysOpts = (gv === 'mixed' ? '<option value="mixed" selected disabled>混在</option>' : '')
+                + '<option value="0"' + (gv === 0 ? ' selected' : '') + '>標準（' + stdDays + '日）</option>'
+                + DENT_DAYS.map(function(d) {
+                    return '<option value="' + d + '"' + (gv === d ? ' selected' : '') + '>' + d + '日</option>';
+                }).join('');
+            var daysSel = '<label class="aim-group-days-wrap">凹み日数'
+                + '<select class="aim-group-days" data-preset="' + escapeAttr(g.key) + '">' + daysOpts + '</select>'
+                + '</label>';
+
             var headBtns = ''
                 + '<div class="aim-hidden-group-btns">'
+                + daysSel
                 + '<button class="btn-small aim-preset-show" data-preset="' + escapeAttr(g.key) + '">表示</button>'
                 + '<button class="btn-small aim-preset-hide" data-preset="' + escapeAttr(g.key) + '">除外</button>'
                 + mkRankBtn(3, r3On, '💀🥉')
@@ -830,6 +1076,7 @@ var AimSheet = (function() {
                 rebuildVisible();
                 saveState();
                 renderBoard();
+                renderDaysBoard();   // 除外した機種は日数ボードから外す
             });
         });
 
@@ -839,18 +1086,19 @@ var AimSheet = (function() {
         panel.querySelectorAll('.aim-preset-hide').forEach(function(btn) {
             btn.addEventListener('click', function() { applyPresetToHidden(this.dataset.preset, true); });
         });
+        panel.querySelectorAll('.aim-group-days').forEach(function(sel) {
+            sel.addEventListener('change', function() {
+                var g = groupByKey[this.dataset.preset];
+                var d = parseInt(this.value, 10);
+                if (!g || isNaN(d)) return;
+                setMachineDays(g.machines, d);
+            });
+        });
         panel.querySelectorAll('.aim-group-rank3, .aim-group-rank4, .aim-group-rank5').forEach(function(btn) {
             btn.addEventListener('click', function() {
                 toggleRankForPreset(this.dataset.preset, parseInt(this.dataset.rank, 10));
             });
         });
-    }
-
-    function toggleHiddenPanel() {
-        var panel = document.getElementById('aimHiddenPanel');
-        if (!panel) return;
-        panel.classList.toggle('open');
-        if (panel.classList.contains('open')) renderHiddenPanel();
     }
 
     // ========== ドラッグ統合 ==========
@@ -1078,16 +1326,7 @@ var AimSheet = (function() {
             });
             menu.appendChild(btn);
         });
-        document.body.appendChild(menu);
-        var px = point && point.clientX ? point.clientX : (window.innerWidth / 2);
-        var py = point && point.clientY ? point.clientY : (window.innerHeight / 2);
-        var mw = menu.offsetWidth, mh = menu.offsetHeight;
-        menu.style.left = Math.max(8, Math.min(px, window.innerWidth - mw - 8)) + 'px';
-        menu.style.top  = Math.max(8, Math.min(py, window.innerHeight - mh - 8)) + 'px';
-        setTimeout(function() {
-            document.addEventListener('click', onDocClickCloseMenu, true);
-            document.addEventListener('touchstart', onDocClickCloseMenu, true);
-        }, 0);
+        showFloatingMenu(menu, point);
     }
     function onDocClickCloseMenu(e) {
         var menu = document.getElementById('aimCardMenu');
@@ -1204,6 +1443,10 @@ var AimSheet = (function() {
         var base = (typeof MachineBadge !== 'undefined' && MachineBadge.getBadgeBase() === 'prev') ? '前日基準' : '当日含む';
         var col  = (typeof MachineBadge !== 'undefined') ? MachineBadge.getTargetColumn() : '差枚';
         
+        var hasCustomDays = Object.keys(state.daysByMachine).some(function(m) {
+            return state.placement[m] !== undefined && builtRaw[m] !== undefined;
+        });
+
         // 実際に集計に使った日の範囲（getLastWindowInfo）。windowFiles は新しい順。
         var windowText = '';
         if (typeof MachineBadge !== 'undefined' && MachineBadge.getLastWindowInfo) {
@@ -1227,7 +1470,7 @@ var AimSheet = (function() {
               '<div class="aim-export-title">🎯 狙い台シート</div>'
             + '<div class="aim-export-sub">' + escapeHtml(dateLabel) + escapeHtml(authorLabel) + '</div>'
             + '<div class="aim-export-meta">'
-            +   '凹み判定: ' + escapeHtml(String(days)) + '日累積・' + escapeHtml(base) + '・' + escapeHtml(col)
+            +   '凹み判定: ' + escapeHtml(String(days)) + '日累積' + (hasCustomDays ? '（一部機種は個別の日数）' : '') + '・' + escapeHtml(base) + '・' + escapeHtml(col)
             +   (windowText ? '<br>集計期間: ' + escapeHtml(windowText) : '')
             + '</div>';
         wrap.appendChild(head);
@@ -1251,7 +1494,8 @@ var AimSheet = (function() {
                 row.className = 'aim-export-row';
                 var name = document.createElement('span');
                 name.className = 'aim-export-name';
-                name.textContent = shortNameOf(machine);
+                name.textContent = shortNameOf(machine)
+                    + (state.daysByMachine[machine] ? '（' + state.daysByMachine[machine] + '日）' : '');
                 row.appendChild(name);
                 items.forEach(function(it) {
                     var unit = document.createElement('span');
@@ -1384,7 +1628,7 @@ var AimSheet = (function() {
 
             var rawData = dataCache[reviewFile].map(function(r) { return Object.assign({}, r); });
             if (typeof addMechanicalRateToData === 'function') rawData = addMechanicalRateToData(rawData);
-            var badged = MachineBadge.assignBadges(rawData, reviewFile, dataCache, MachineBadge.getTargetColumn());
+            var badged = assignBadgesPerMachine(rawData, reviewFile, reviewState.daysByMachine);
 
             badged.forEach(function(row) {
                 var mb = row['_machineBadge'];
@@ -1531,6 +1775,7 @@ var AimSheet = (function() {
             reviewState.excluded       = Object.assign({}, state.excluded);
             reviewState.hiddenMachines = Object.assign({}, state.hiddenMachines);
             reviewState.hiddenRanksByPreset = JSON.parse(JSON.stringify(state.hiddenRanksByPreset || {}));
+            reviewState.daysByMachine = Object.assign({}, state.daysByMachine);
             return Promise.resolve();
         }
 
@@ -1570,6 +1815,7 @@ var AimSheet = (function() {
             });
         }
         reviewState.hiddenRanksByPreset = hidden;
+        reviewState.daysByMachine = sanitizeDaysMap(data.daysByMachine);
     }
 
     function renderReview() {
@@ -1726,34 +1972,36 @@ var AimSheet = (function() {
 
     // ========== ページ表示（作成ビュー） ==========
 
+    // 取得済みデータから作り直して画面へ反映（データのロードはしない）。
+    // 機種別日数の変更など、追加ロード不要な再計算で使う。
+    function recompute() {
+        buildData();
+
+        var board   = document.getElementById('aimBoard');
+        var guide   = document.getElementById('aimEmptyGuide');
+        var hasData = Object.keys(builtRaw).length > 0;
+
+        if (guide) guide.style.display = hasData ? 'none' : 'block';
+        if (board) board.style.display = hasData ? '' : 'none';
+
+        if (hasData) renderBoard();   // 方針A: 自動初期配置はしない。未配置は未配置エリアへ。
+        else updateMeta();
+
+        refreshPanelBody();
+        return hasData;
+    }
+
     function render() {
         var file = resolveAimDateFile();
         return ensureDataLoaded(file).then(function() {
-            buildData();
-
-            var board   = document.getElementById('aimBoard');
-            var guide   = document.getElementById('aimEmptyGuide');
-            var hasData = Object.keys(builtRaw).length > 0;
-
-            if (guide) guide.style.display = hasData ? 'none' : 'block';
-            if (board) board.style.display = hasData ? '' : 'none';
+            var hasData = recompute();
 
             syncDateNav();
             syncAuthorInput();
             refreshCloudList();
 
-            var panel = document.getElementById('aimHiddenPanel');
-            if (panel) panel.classList.remove('open');
-
-            if (!hasData) {
-                updateMeta();
-                return;
-            }
-
-            renderBoard();   // 方針A: 自動初期配置はしない。未配置は未配置エリアへ。
-
-            // バッジ設定シートが既に生成されていれば、凹み判定に使った日を更新
-            if (typeof MachineBadge !== 'undefined' && MachineBadge.renderWindowInfo) {
+            // 設定パネルの「集計に使った日」を更新
+            if (hasData && typeof MachineBadge !== 'undefined' && MachineBadge.renderWindowInfo) {
                 MachineBadge.renderWindowInfo('aimMb');
             }
         });
@@ -1763,7 +2011,7 @@ var AimSheet = (function() {
     function close() { closeCardMenu(); removeAllGhosts(); clearDropMarkers(); }
 
     function resetPlacement() {
-        if (!confirm('シートを白紙に戻しますか?（配置・除外・機種除外・並び順・凹みランク表示設定がすべてクリアされます）')) return;
+        if (!confirm('シートを白紙に戻しますか?（配置・除外・機種除外・並び順・凹みランク表示設定・機種別の凹み日数がすべてクリアされます）')) return;
         blankState();
         saveState();
         buildData();
@@ -1825,8 +2073,7 @@ var AimSheet = (function() {
         var bind = function(id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
         bind('aimExportImageBtn', exportImage);
         bind('aimResetBtn', resetPlacement);
-        bind('aimBadgeToggle', toggleBadgePanel);
-        bind('aimHiddenToggle', toggleHiddenPanel);
+        bind('aimSettingsToggle', toggleSettingsPanel);
         bind('aimCloudSaveBtn', cloudSave);
         bind('aimCloudDeleteBtn', cloudDelete);
 
