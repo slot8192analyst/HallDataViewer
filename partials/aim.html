@@ -17,7 +17,7 @@
         ・<b>スマホ</b>: カード／チップを<b>長押し</b>するとドラッグ開始（軽く動かすと画面スクロール）<br>
         ・カードを<b>タップ</b> → 「1-50/51-100/101-200/201-/未配置へ」メニューで一発移動<br>
         ・💀チップを<b>タップ</b> → 「狙わない（グレーアウト）」をトグル<br>
-        ・「⚙️ 凹み設定・機種」で凹み判定の条件、<b>機種ごとの凹み日数（2〜7日）</b>、座らない機種の除外をまとめて設定できます
+        ・「⚙️ 凹み設定」で凹み判定の条件と、<b>機種ごとの凹み日数（2〜7日）</b>を設定できます。座らない機種は「未配置」に置いてください
     </p>
 
     <div class="aim-toolbar">
@@ -33,13 +33,13 @@
         </select>
         <button class="aim-btn btn-reset" id="aimCloudDeleteBtn">🗑️ 選択シートを削除</button>
         <button class="aim-btn btn-apply" id="aimExportImageBtn">🖼️ 1枚画像を出力</button>
-        <button class="aim-btn btn-small" id="aimSettingsToggle" aria-expanded="false" aria-controls="aimSettingsPanel">⚙️ 凹み設定・機種</button>
+        <button class="aim-btn btn-small" id="aimSettingsToggle" aria-expanded="false" aria-controls="aimSettingsPanel">⚙️ 凹み設定</button>
         <button class="aim-btn btn-reset" id="aimResetBtn">↺ 初期配置</button>
         <span class="aim-meta" id="aimMeta"></span>
     </div>
 
-    <!-- 凹み設定・機種の統合パネル（トグルで開閉）
-         ① 凹み判定（標準の集計期間など） ② 機種ごとの凹み日数 ③ 機種の表示/除外
+    <!-- 凹み設定パネル（トグルで開閉）
+         ① 凹み判定（標準の集計期間など） ② 機種ごとの凹み日数
          中身は js/aim.js の toggleSettingsPanel が開くたびに描画する。 -->
     <div class="aim-settings-panel" id="aimSettingsPanel">
         <section class="aim-settings-section">
@@ -52,13 +52,6 @@
             <h3 class="aim-settings-title">📅 機種ごとの凹み日数</h3>
             <p class="aim-settings-note">機種を日数の列へドラッグして振り分けます（スマホは機種をタップして日数を選択）。「標準」は上の集計期間に従います。</p>
             <div class="aim-days-board" id="aimDaysBoard"></div>
-        </section>
-
-        <section class="aim-settings-section">
-            <h3 class="aim-settings-title">🛑 機種の表示/除外</h3>
-            <p class="aim-settings-note">プリセットで一括除外/表示、または個別にチェックを外して除外できます（座らない機種）。グループごとに凹み日数もまとめて指定できます。</p>
-            <div class="aim-preset-filters" id="aimPresetFilters"></div>
-            <div class="aim-hidden-list" id="aimHiddenList"></div>
         </section>
     </div>
 

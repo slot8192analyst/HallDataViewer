@@ -14,7 +14,7 @@
 //   excluded[機種名_kubi]   … 個別バッジの「狙わない」グレーアウト
 //   order[zoneId]          … ゾーン内の機種並び順（機種名ベース）
 //   daysByMachine[機種名]   … 機種ごとの凹み判定日数（2〜7）。キー無し=「標準」（共通設定の集計期間）。
-//                            設定パネル（凹み設定＋機種の表示/除外）内の「機種ごとの凹み日数」ボードで割り振る。
+//                            設定パネル（凹み設定）内の「機種ごとの凹み日数」ボードで割り振る。
 //   同一機種で同一kubiの台は存在しない前提（kubiキーは衝突しない）。
 //
 //   loadState() はページ初期化時（setupEvents）に一度だけ。render() では呼ばない。
@@ -45,10 +45,10 @@ var AimSheet = (function() {
     // 内部IDは保存済みシート(クラウド/localStorage)との互換のため旧ID(top/high/other)を維持:
     //   top=1-50（旧:最優先） / high=51-100（旧:優先） / other=101-200（旧:その他） / last=201-（新規）
     var ZONES = [
-        { id: 'top',    label: '1-50',    presetId: 'at_main' },
-        { id: 'high',   label: '51-100',  presetId: 'at_sub'  },
-        { id: 'other',  label: '101-200', presetId: null      },
-        { id: 'last',   label: '201-',    presetId: null      }
+        { id: 'top',    label: '1-50'    },
+        { id: 'high',   label: '51-100'  },
+        { id: 'other',  label: '101-200' },
+        { id: 'last',   label: '201-'    }
     ];
 
     // 未配置エリア（擬似ゾーン）。placement には記録しない＝シート非掲載。
@@ -59,8 +59,6 @@ var AimSheet = (function() {
     var LONGPRESS_MS = 350;
     var MOVE_TOLERANCE = 10;
 
-    var HIDDEN_GROUP_ORDER = ['at_main', 'at_sub', 'variety', 'jug_hana_oki', 'acros'];
-    var OTHER_PRESET_KEY = '__other__';
 
     // ファイル名(data/2026_06_22.json 等) → 'YYYY-MM-DD'（date input 用）
     function fileToInputDate(file) {
@@ -98,8 +96,6 @@ var AimSheet = (function() {
         placement: {},
         perUnit: {},
         excluded: {},
-        hiddenMachines: {},
-        hiddenRanksByPreset: {},
         order: {},
         daysByMachine: {},
         schemaVersion: SCHEMA_VERSION
@@ -114,14 +110,10 @@ var AimSheet = (function() {
     var activeTab = 'create';
     var initialized = false;
 
-    var machinePresetMap = null;
-
     var reviewState = {
         placement: {},
         perUnit: {},
         excluded: {},
-        hiddenMachines: {},
-        hiddenRanksByPreset: {},
         daysByMachine: {}
     };
     var reviewSheetSel = '__current__';
@@ -132,8 +124,6 @@ var AimSheet = (function() {
             placement: state.placement,
             perUnit: state.perUnit,
             excluded: state.excluded,
-            hiddenMachines: state.hiddenMachines,
-            hiddenRanksByPreset: state.hiddenRanksByPreset,
             order: state.order,
             daysByMachine: state.daysByMachine,
             schemaVersion: SCHEMA_VERSION
@@ -155,22 +145,6 @@ var AimSheet = (function() {
         state.placement      = p.placement      || {};
         state.perUnit        = p.perUnit        || {};
         state.excluded       = p.excluded       || {};
-        state.hiddenMachines = p.hiddenMachines || {};
-        // 旧フォーマット (rank3ByPreset) からのマイグレーション
-        var legacyRank3 = p.rank3ByPreset || {};
-        var migratedHidden = p.hiddenRanksByPreset || {};
-        if (Object.keys(legacyRank3).length > 0 && Object.keys(migratedHidden).length === 0) {
-            Object.keys(legacyRank3).forEach(function(pk) {
-                if (!migratedHidden[pk]) migratedHidden[pk] = {};
-                // rank3ByPreset の値が false = 3位を非表示
-                if (legacyRank3[pk] === false) migratedHidden[pk][3] = true;
-            });
-        }
-        // showRank3 (旧グローバルフラグ) からのマイグレーション
-        if (p.showRank3 === false && Object.keys(migratedHidden).length === 0) {
-            // 全プリセット一括非表示は再現できないため、そのまま捨てる（初期化扱い）
-        }
-        state.hiddenRanksByPreset = migratedHidden;
         state.order          = p.order          || {};
         state.daysByMachine  = sanitizeDaysMap(p.daysByMachine);   // 旧シートは無し=全機種「標準」
         state.schemaVersion  = SCHEMA_VERSION;   // 取り込んだら最新版として扱う
@@ -178,8 +152,7 @@ var AimSheet = (function() {
 
     function blankState() {
         state.placement = {}; state.perUnit = {}; state.excluded = {};
-        state.hiddenMachines = {};
-        state.hiddenRanksByPreset = {}; state.order = {};
+        state.order = {};
         state.daysByMachine = {};
         state.schemaVersion = SCHEMA_VERSION;
     }
@@ -390,82 +363,11 @@ var AimSheet = (function() {
         return Promise.all(loaders);
     }
 
-    // ========== プリセット振り分け（共通） ==========
-
-    function orderedPresetsForHidden() {
-        if (typeof MachinePreset === 'undefined') return [];
-        var presets = MachinePreset.getAll() || [];
-        var byId = {};
-        presets.forEach(function(p) { byId[p.id] = p; });
-
-        var ordered = [];
-        var used = {};
-        HIDDEN_GROUP_ORDER.forEach(function(id) {
-            if (byId[id] && !used[id]) { ordered.push(byId[id]); used[id] = true; }
-        });
-        presets.forEach(function(p) {
-            if (!used[p.id]) { ordered.push(p); used[p.id] = true; }
-        });
-        return ordered;
-    }
-
+    // 基準日の機種一覧（設置台数つき）
     function currentMachineOptions() {
         return (typeof getMachineOptionsForDate === 'function')
             ? getMachineOptionsForDate(currentFile)
             : Object.keys(builtRaw).map(function(m) { return { value: m, count: builtRaw[m].length }; });
-    }
-
-    function computeMachinePresetMap() {
-        var map = {};
-        var allMachines = Object.keys(builtRaw);
-        if (allMachines.length === 0) return map;
-
-        var machineOptions = currentMachineOptions();
-        var presets = orderedPresetsForHidden();
-        var assigned = {};
-
-        presets.forEach(function(p) {
-            var resolved = (typeof MachinePreset !== 'undefined')
-                ? (MachinePreset.resolve(p, machineOptions, machineOptions) || [])
-                : [];
-            resolved.forEach(function(machine) {
-                if (builtRaw[machine] === undefined) return;
-                if (assigned[machine]) return;
-                assigned[machine] = true;
-                map[machine] = p.id;
-            });
-        });
-        allMachines.forEach(function(m) {
-            if (!assigned[m]) map[m] = OTHER_PRESET_KEY;
-        });
-        return map;
-    }
-
-    function getMachinePresetMap() {
-        if (!machinePresetMap) machinePresetMap = computeMachinePresetMap();
-        return machinePresetMap;
-    }
-
-    function presetKeyOfMachine(machine) {
-        var map = getMachinePresetMap();
-        return map[machine] || OTHER_PRESET_KEY;
-    }
-
-    // rank: 数値(3/4/5)。hiddenRanksByPreset[presetKey][rank] === true なら非表示。
-    function isRankVisibleForPresetKey(presetKey, rank, st) {
-        st = st || state;
-        var byPreset = st.hiddenRanksByPreset || {};
-        var rankMap = byPreset[presetKey] || {};
-        return !rankMap[rank];
-    }
-
-    // 後方互換ラッパー（3位専用）
-    function isRank3VisibleForPresetKey(presetKey, st) {
-        return isRankVisibleForPresetKey(presetKey, 3, st);
-    }
-
-    function isRank3VisibleForMachine(machine) {
-        return isRank3VisibleForPresetKey(presetKeyOfMachine(machine), state);
     }
 
     // ========== 作成: データ構築 ==========
@@ -496,7 +398,6 @@ var AimSheet = (function() {
 
     function buildData() {
         builtRaw = {};
-        machinePresetMap = null;
         if (typeof MachineBadge === 'undefined') { built = {}; return; }
 
         currentFile = resolveAimDateFile();
@@ -526,16 +427,7 @@ var AimSheet = (function() {
             builtRaw[m].sort(function(a, b) { return a.kubi - b.kubi; });
         });
 
-        machinePresetMap = computeMachinePresetMap();
-        rebuildVisible();
-    }
-
-    function rebuildVisible() {
-        built = {};
-        Object.keys(builtRaw).forEach(function(m) {
-            if (state.hiddenMachines[m]) return;
-            built[m] = builtRaw[m];
-        });
+        built = builtRaw;
     }
 
     // 機種が「シートに載っている」か = placement にキーがあるか
@@ -546,13 +438,6 @@ var AimSheet = (function() {
     // ========== 区分振り分け（共通） ==========
 
     function chipKey(machine, kubi) { return machine + '_' + kubi; }
-
-    function visibleItems(machine, items) {
-        var pkey = presetKeyOfMachine(machine);
-        return items.filter(function(it) {
-            return isRankVisibleForPresetKey(pkey, it.kubi, state);
-        });
-    }
 
     // 機種の「基準ゾーン」。未配置なら UNPLACED。
     function baseZoneOf(machine) {
@@ -568,7 +453,7 @@ var AimSheet = (function() {
             var z = (isPlaced(machine) && state.perUnit[pk] !== undefined) ? state.perUnit[pk] : base;
             return z === zoneId;
         });
-        return visibleItems(machine, filtered);
+        return filtered;
     }
 
     function reviewZoneOf(machine, kubi) {
@@ -690,25 +575,10 @@ var AimSheet = (function() {
         if (meta) meta.textContent = dateLabel + ' / 凹み判定: ' + days + '日累積' + (custom ? '（機種別' + custom + '機種）' : '') + '・' + base + '・' + col;
     }
 
-    function toggleRankForPreset(presetKey, rank) {
-        if (!state.hiddenRanksByPreset[presetKey]) state.hiddenRanksByPreset[presetKey] = {};
-        var cur = isRankVisibleForPresetKey(presetKey, rank, state);
-        state.hiddenRanksByPreset[presetKey][rank] = cur; // cur=true → 非表示にする(true=hidden)
-        saveState();
-        renderHiddenList();
-        renderBoard();
-    }
-
-    // 後方互換ラッパー（3位専用）
-    function toggleRank3ForPreset(presetKey) {
-        toggleRankForPreset(presetKey, 3);
-    }
-
-    // ========== 設定パネル（凹み設定 + 機種ごとの凹み日数 + 機種の表示/除外） ==========
-    // 旧「凹み判定設定（ボトムシート）」と「機種の表示/除外パネル」を1つの開閉ウィンドウに統合。
+    // ========== 設定パネル（凹み設定 + 機種ごとの凹み日数） ==========
     //   ① 凹み判定（MachineBadge 共通UI。集計期間=標準の日数）
     //   ② 機種ごとの凹み日数（標準 / 2〜7日 の列へ機種を割り振る）
-    //   ③ 機種の表示/除外（プリセット一括・個別チェック・凹み順位の表示切替）
+    // 座らない機種は「未配置」エリアに置いておけば足りるため、機種の表示/除外機能は持たない。
 
     var daysDrag = null;   // 日数ボードで掴んでいる機種名（作成ボードの drag とは独立）
 
@@ -730,11 +600,10 @@ var AimSheet = (function() {
         MachineBadge.renderWindowInfo('aimMb');
     }
 
-    // パネルが開いているときだけ、機種一覧に依存する2セクションを描き直す
+    // パネルが開いているときだけ、機種一覧に依存する日数ボードを描き直す
     function refreshPanelBody() {
         if (!isSettingsPanelOpen()) return;
         renderDaysBoard();
-        renderHiddenList();
     }
 
     function toggleSettingsPanel() {
@@ -746,7 +615,6 @@ var AimSheet = (function() {
         if (open) {
             renderBadgeSettings();
             renderDaysBoard();
-            renderHiddenList();
         }
     }
 
@@ -783,9 +651,7 @@ var AimSheet = (function() {
         var byCol = {};
         cols.forEach(function(c) { byCol[c.days] = []; });
 
-        var hiddenCnt = 0;
         all.forEach(function(m) {
-            if (state.hiddenMachines[m]) { hiddenCnt++; return; }   // 除外中の機種は割り振り対象外
             var d = state.daysByMachine[m] || 0;
             (byCol[d] || byCol[0]).push(m);
         });
@@ -813,9 +679,6 @@ var AimSheet = (function() {
                 + '</div>';
         }).join('');
 
-        if (hiddenCnt > 0) {
-            html += '<div class="aim-days-note">除外中の ' + hiddenCnt + ' 機種はここに出ません（下の「機種の表示/除外」で戻せます）</div>';
-        }
         el.innerHTML = html;
 
         el.querySelectorAll('.aim-days-chip').forEach(function(chip) {
@@ -921,184 +784,6 @@ var AimSheet = (function() {
             document.addEventListener('click', onDocClickCloseMenu, true);
             document.addEventListener('touchstart', onDocClickCloseMenu, true);
         }, 0);
-    }
-
-    // ========== ③ 機種の表示/除外 ==========
-
-    function applyPresetToHidden(presetId, hide) {
-        if (presetId === OTHER_PRESET_KEY) {
-            var map = getMachinePresetMap();
-            Object.keys(builtRaw).forEach(function(machine) {
-                if (map[machine] !== OTHER_PRESET_KEY) return;
-                if (hide) state.hiddenMachines[machine] = true;
-                else delete state.hiddenMachines[machine];
-            });
-            rebuildVisible();
-            saveState();
-            refreshPanelBody();
-            renderBoard();
-            return;
-        }
-
-        if (typeof MachinePreset === 'undefined') return;
-        var preset = MachinePreset.getAll().filter(function(p) { return p.id === presetId; })[0];
-        if (!preset) return;
-        var machineOptions = currentMachineOptions();
-        var resolved = MachinePreset.resolve(preset, machineOptions, machineOptions);
-        resolved.forEach(function(machine) {
-            if (builtRaw[machine] === undefined) return;
-            if (hide) state.hiddenMachines[machine] = true;
-            else delete state.hiddenMachines[machine];
-        });
-        rebuildVisible();
-        saveState();
-        refreshPanelBody();
-        renderBoard();
-    }
-
-    function renderHiddenList() {
-        var panel = document.getElementById('aimHiddenList');
-        if (!panel) return;
-
-        var allMachines = Object.keys(builtRaw);
-        if (allMachines.length === 0) {
-            panel.innerHTML = '<div class="aim-zone-empty">対象機種がありません</div>';
-            return;
-        }
-
-        var machineOptions = currentMachineOptions();
-        var countMap = {};
-        machineOptions.forEach(function(o) {
-            if (o && o.value !== undefined) countMap[o.value] = (o.count !== undefined ? o.count : 0);
-        });
-        function installCount(m) {
-            return (countMap[m] !== undefined) ? countMap[m] : builtRaw[m].length;
-        }
-
-        var map = getMachinePresetMap();
-        var presets = orderedPresetsForHidden();
-
-        var groups = [];
-        presets.forEach(function(p) {
-            groups.push({ key: p.id, name: p.name, machines: [] });
-        });
-        var otherGroup = { key: OTHER_PRESET_KEY, name: 'その他', machines: [] };
-
-        allMachines.forEach(function(m) {
-            var key = map[m] || OTHER_PRESET_KEY;
-            var g = null;
-            for (var i = 0; i < groups.length; i++) { if (groups[i].key === key) { g = groups[i]; break; } }
-            if (!g) g = otherGroup;
-            g.machines.push(m);
-        });
-        if (otherGroup.machines.length > 0) groups.push(otherGroup);
-
-        groups = groups.filter(function(g) { return g.machines.length > 0; });
-
-        groups.forEach(function(g) {
-            g.machines.sort(function(a, b) {
-                var diff = installCount(b) - installCount(a);
-                if (diff !== 0) return diff;
-                return shortNameOf(a).localeCompare(shortNameOf(b), 'ja');
-            });
-        });
-
-        var groupByKey = {};
-        groups.forEach(function(g) { groupByKey[g.key] = g; });
-        var stdDays = (typeof MachineBadge !== 'undefined') ? MachineBadge.getBadgeDays() : 7;
-
-        // グループ内の凹み日数が全機種同じならその値、混在なら 'mixed'
-        function groupDaysValue(g) {
-            var first = state.daysByMachine[g.machines[0]] || 0;
-            for (var i = 1; i < g.machines.length; i++) {
-                if ((state.daysByMachine[g.machines[i]] || 0) !== first) return 'mixed';
-            }
-            return first;
-        }
-
-        var html = groups.map(function(g) {
-            var r3On = isRankVisibleForPresetKey(g.key, 3, state);
-            var r4On = isRankVisibleForPresetKey(g.key, 4, state);
-            var r5On = isRankVisibleForPresetKey(g.key, 5, state);
-
-            var mkRankBtn = function(rank, on, medal) {
-                var label = medal + ' ' + rank + '位を' + (on ? '隠す' : '表示');
-                var cls = 'btn-small aim-group-rank' + rank + (on ? '' : ' aim-rank-off');
-                return '<button class="' + cls + '" data-preset="' + escapeAttr(g.key) + '" data-rank="' + rank + '">' + label + '</button>';
-            };
-
-            var gv = groupDaysValue(g);
-            var daysOpts = (gv === 'mixed' ? '<option value="mixed" selected disabled>混在</option>' : '')
-                + '<option value="0"' + (gv === 0 ? ' selected' : '') + '>標準（' + stdDays + '日）</option>'
-                + DENT_DAYS.map(function(d) {
-                    return '<option value="' + d + '"' + (gv === d ? ' selected' : '') + '>' + d + '日</option>';
-                }).join('');
-            var daysSel = '<label class="aim-group-days-wrap">凹み日数'
-                + '<select class="aim-group-days" data-preset="' + escapeAttr(g.key) + '">' + daysOpts + '</select>'
-                + '</label>';
-
-            var headBtns = ''
-                + '<div class="aim-hidden-group-btns">'
-                + daysSel
-                + '<button class="btn-small aim-preset-show" data-preset="' + escapeAttr(g.key) + '">表示</button>'
-                + '<button class="btn-small aim-preset-hide" data-preset="' + escapeAttr(g.key) + '">除外</button>'
-                + mkRankBtn(3, r3On, '💀🥉')
-                + mkRankBtn(4, r4On, '💀4')
-                + mkRankBtn(5, r5On, '💀5')
-                + '</div>';
-
-            var items = g.machines.map(function(m) {
-                var checked = state.hiddenMachines[m] ? '' : ' checked';
-                var cnt = installCount(m);
-                return '<label class="aim-hidden-item">'
-                    + '<input type="checkbox" class="aim-hidden-cb" data-machine="' + escapeAttr(m) + '"' + checked + '>'
-                    + '<span>' + escapeHtml(shortNameOf(m)) + '</span>'
-                    + '<span class="aim-hidden-count">' + cnt + '台</span>'
-                    + '</label>';
-            }).join('');
-
-            return '<div class="aim-hidden-group">'
-                + '<div class="aim-hidden-group-head">'
-                + '<span class="aim-hidden-group-name">' + escapeHtml(g.name) + '</span>'
-                + headBtns
-                + '</div>'
-                + '<div class="aim-hidden-group-body">' + items + '</div>'
-                + '</div>';
-        }).join('');
-
-        panel.innerHTML = html;
-
-        panel.querySelectorAll('.aim-hidden-cb').forEach(function(cb) {
-            cb.addEventListener('change', function() {
-                var m = this.dataset.machine;
-                if (this.checked) delete state.hiddenMachines[m];
-                else state.hiddenMachines[m] = true;
-                rebuildVisible();
-                saveState();
-                renderBoard();
-                renderDaysBoard();   // 除外した機種は日数ボードから外す
-            });
-        });
-
-        panel.querySelectorAll('.aim-preset-show').forEach(function(btn) {
-            btn.addEventListener('click', function() { applyPresetToHidden(this.dataset.preset, false); });
-        });
-        panel.querySelectorAll('.aim-preset-hide').forEach(function(btn) {
-            btn.addEventListener('click', function() { applyPresetToHidden(this.dataset.preset, true); });
-        });
-        panel.querySelectorAll('.aim-group-days').forEach(function(sel) {
-            sel.addEventListener('change', function() {
-                var g = groupByKey[this.dataset.preset];
-                var d = parseInt(this.value, 10);
-                if (!g || isNaN(d)) return;
-                setMachineDays(g.machines, d);
-            });
-        });
-        panel.querySelectorAll('.aim-group-rank3, .aim-group-rank4, .aim-group-rank5').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                toggleRankForPreset(this.dataset.preset, parseInt(this.dataset.rank, 10));
-            });
-        });
     }
 
     // ========== ドラッグ統合 ==========
@@ -1582,38 +1267,6 @@ var AimSheet = (function() {
 
     // ========== 振り返り（答え合わせ） ==========
 
-    var reviewPresetMap = null;
-
-    function computeReviewPresetMap(reviewFile, machineSet) {
-        var map = {};
-        var machines = Object.keys(machineSet);
-        if (machines.length === 0) return map;
-
-        var machineOptions = (typeof getMachineOptionsForDate === 'function')
-            ? getMachineOptionsForDate(reviewFile)
-            : machines.map(function(m) { return { value: m, count: 1 }; });
-
-        var presets = orderedPresetsForHidden();
-        var assigned = {};
-        presets.forEach(function(p) {
-            var resolved = (typeof MachinePreset !== 'undefined')
-                ? (MachinePreset.resolve(p, machineOptions, machineOptions) || [])
-                : [];
-            resolved.forEach(function(machine) {
-                if (!machineSet[machine]) return;
-                if (assigned[machine]) return;
-                assigned[machine] = true;
-                map[machine] = p.id;
-            });
-        });
-        machines.forEach(function(m) { if (!assigned[m]) map[m] = OTHER_PRESET_KEY; });
-        return map;
-    }
-
-    function reviewPresetKeyOf(machine) {
-        return (reviewPresetMap && reviewPresetMap[machine]) ? reviewPresetMap[machine] : OTHER_PRESET_KEY;
-    }
-
     function buildReviewKubiList(reviewFile) {
         if (typeof MachineBadge === 'undefined') return [];
         if (!reviewFile || !dataCache || !dataCache[reviewFile]) return [];
@@ -1671,10 +1324,6 @@ var AimSheet = (function() {
         var kubiList = buildReviewKubiList(reviewFile);
         var dayMap = reviewDayDataMap(reviewFile);
 
-        var machineSet = {};
-        kubiList.forEach(function(it) { machineSet[it.machine] = true; });
-        reviewPresetMap = computeReviewPresetMap(reviewFile, machineSet);
-
         var byZone = { top: [], high: [], other: [], last: [] };
 
         kubiList.forEach(function(it) {
@@ -1682,15 +1331,8 @@ var AimSheet = (function() {
             var zone = reviewZoneOf(it.machine, it.kubi);
             if (zone === null) return;
 
-            // 3〜5位の表示/非表示チェック
-            if (it.kubi >= 3) {
-                var pkey = reviewPresetKeyOf(it.machine);
-                if (!isRankVisibleForPresetKey(pkey, it.kubi, reviewState)) return;
-            }
-
             var key = chipKey(it.machine, it.kubi);
             if (reviewState.excluded[key]) return;
-            if (reviewState.hiddenMachines[it.machine]) return;
 
             if (!byZone[zone]) byZone[zone] = [];
 
@@ -1773,8 +1415,6 @@ var AimSheet = (function() {
             reviewState.placement      = Object.assign({}, state.placement);
             reviewState.perUnit        = Object.assign({}, state.perUnit);
             reviewState.excluded       = Object.assign({}, state.excluded);
-            reviewState.hiddenMachines = Object.assign({}, state.hiddenMachines);
-            reviewState.hiddenRanksByPreset = JSON.parse(JSON.stringify(state.hiddenRanksByPreset || {}));
             reviewState.daysByMachine = Object.assign({}, state.daysByMachine);
             return Promise.resolve();
         }
@@ -1804,17 +1444,6 @@ var AimSheet = (function() {
         reviewState.placement      = data.placement      || {};
         reviewState.perUnit        = data.perUnit        || {};
         reviewState.excluded       = data.excluded       || {};
-        reviewState.hiddenMachines = data.hiddenMachines || {};
-        // hiddenRanksByPreset のマイグレーション入りロード
-        var legacyRank3 = data.rank3ByPreset || {};
-        var hidden = data.hiddenRanksByPreset || {};
-        if (Object.keys(legacyRank3).length > 0 && Object.keys(hidden).length === 0) {
-            Object.keys(legacyRank3).forEach(function(pk) {
-                if (!hidden[pk]) hidden[pk] = {};
-                if (legacyRank3[pk] === false) hidden[pk][3] = true;
-            });
-        }
-        reviewState.hiddenRanksByPreset = hidden;
         reviewState.daysByMachine = sanitizeDaysMap(data.daysByMachine);
     }
 
@@ -2011,7 +1640,7 @@ var AimSheet = (function() {
     function close() { closeCardMenu(); removeAllGhosts(); clearDropMarkers(); }
 
     function resetPlacement() {
-        if (!confirm('シートを白紙に戻しますか?（配置・除外・機種除外・並び順・凹みランク表示設定・機種別の凹み日数がすべてクリアされます）')) return;
+        if (!confirm('シートを白紙に戻しますか?（配置・除外・並び順・機種別の凹み日数がすべてクリアされます）')) return;
         blankState();
         saveState();
         buildData();

@@ -6,10 +6,9 @@
      3. 機種カード / 凹みチップ
      4. ドラッグ関連（マーカー / ゴースト / タップメニュー）
      5. 画像出力レイアウト
-     6. 機種除外リスト（プリセットグループ）
-     7. ページヘッダ / タブ / 日付ピッカー
-     8. 振り返りビュー
-     9. レスポンシブ
+     6. ページヘッダ / タブ / 日付ピッカー
+     7. 振り返りビュー
+     8. レスポンシブ
    ======================================================================== */
 
 /* ============ 1. ツールバー / ヒント / 設定パネル ============ */
@@ -52,8 +51,8 @@
 }
 button.aim-btn { border: 1px solid var(--border-light); }
 
-/* 凹み設定・機種の統合パネル（トグルで開閉）
-   ① 凹み判定 / ② 機種ごとの凹み日数 / ③ 機種の表示/除外 */
+/* 凹み設定パネル（トグルで開閉）
+   ① 凹み判定 / ② 機種ごとの凹み日数 */
 .aim-settings-panel {
     margin-bottom: var(--space-3);
     border: 1px solid var(--border-light);
@@ -142,13 +141,8 @@ button.aim-btn { border: 1px solid var(--border-light); }
     color: var(--text-primary);
 }
 .aim-days-chip-count { flex-shrink: 0; color: var(--text-muted); }
-.aim-days-note {
-    grid-column: 1 / -1;
-    font-size: var(--font-size-xs);
-    color: var(--text-muted);
-}
 
-/* カード見出しの機種別日数タグ・グループ見出しの日数セレクト */
+/* カード見出しの機種別日数タグ */
 .aim-card-days {
     margin-left: auto;
     flex-shrink: 0;
@@ -157,23 +151,6 @@ button.aim-btn { border: 1px solid var(--border-light); }
     color: var(--hall-accent, #fbbf24);
     border: 1px solid var(--hall-accent, #fbbf24);
     border-radius: var(--radius-sm);
-}
-.aim-group-days-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    font-size: var(--font-size-xs);
-    color: var(--text-secondary);
-}
-.aim-group-days {
-    min-height: 32px;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border-light);
-    background: var(--bg-input, #252525);
-    color: var(--text-primary);
-    font-size: var(--font-size-xs);
-    font-family: inherit;
 }
 
 /* 空ガイド */
@@ -444,74 +421,7 @@ button.aim-btn { border: 1px solid var(--border-light); }
 .aim-export-kubi-3 { background: rgba(59, 130, 246, 0.24); border: 1px solid rgba(59, 130, 246, 0.6); }
 .aim-export-empty { font-size: var(--font-size-md); color: var(--text-muted); padding: var(--space-2) var(--space-3); }
 
-/* ============ 6. 機種除外リスト（プリセットグループ） ============ */
-
-.aim-preset-filters {
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--border-light);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-}
-
-.aim-hidden-list {
-    display: block;
-    padding: var(--space-3);
-    max-height: 260px;
-    overflow: auto;
-}
-.aim-hidden-group { margin-bottom: var(--space-3); }
-.aim-hidden-group-head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-    padding: var(--space-1) 2px;
-    border-bottom: 1px solid var(--border-light);
-    margin-bottom: var(--space-2);
-}
-.aim-hidden-group-name {
-    font-size: var(--font-size-sm);
-    font-weight: bold;
-    color: var(--hall-accent);
-}
-.aim-hidden-group-btns {
-    display: flex;
-    gap: 6px;
-    margin-left: auto;
-}
-.aim-hidden-group-btns .aim-preset-hide { color: var(--color-danger); }
-.aim-hidden-group-btns .aim-group-rank3.aim-rank-off,
-.aim-hidden-group-btns .aim-group-rank4.aim-rank-off,
-.aim-hidden-group-btns .aim-group-rank5.aim-rank-off {
-    opacity: 0.6;
-    text-decoration: line-through;
-}
-.aim-hidden-group-body {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 4px 10px;
-}
-.aim-hidden-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--font-size-xs);
-    cursor: pointer;
-    color: var(--text-primary);
-}
-.aim-hidden-item input { cursor: pointer; }
-.aim-hidden-count {
-    margin-left: auto;
-    font-size: var(--font-size-xs);
-    color: var(--text-muted);
-}
-.aim-preset-show, .aim-preset-hide { padding: 2px 8px; font-size: 11px; }
-.aim-rank-off { opacity: 0.6; text-decoration: line-through; }
-/* 旧クラス名の後方互換 */
-.aim-rank3-off { opacity: 0.6; text-decoration: line-through; }
-
-/* ============ 7. ページヘッダ / タブ / 日付ピッカー ============ */
+/* ============ 6. ページヘッダ / タブ / 日付ピッカー ============ */
 
 .aim-page-header {
     display: flex;
@@ -564,7 +474,7 @@ button.aim-btn { border: 1px solid var(--border-light); }
 .aim-author-input { width: 110px; }
 .aim-cloud-list { max-width: 200px; }
 
-/* ============ 8. 振り返りビュー ============ */
+/* ============ 7. 振り返りビュー ============ */
 
 .aim-review-controls {
     display: flex;
@@ -651,7 +561,7 @@ button.aim-btn { border: 1px solid var(--border-light); }
 .aim-hit-badge.hit  { color: var(--color-success); }
 .aim-hit-badge.miss { color: var(--color-zone-last); }
 
-/* ============ 9. レスポンシブ ============ */
+/* ============ 8. レスポンシブ ============ */
 
 /* 禁止BP修正: 720px → 768px */
 @media (max-width: 1100px) {
