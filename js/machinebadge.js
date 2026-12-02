@@ -147,7 +147,9 @@ var MachineBadge = (function() {
      * baseFile  : 集計の起点となる「当日」ファイル名（仮想日のときは最新実データ日を渡す）
      * dataCacheRef: グローバルの dataCache オブジェクト
      * targetCol : '差枚' or 'G数'
-     * opts      : { forcePrev: boolean }  仮想日などで強制的に前日基準にする
+     * opts      : { forcePrev: boolean, badgeDays: number }
+     *              forcePrev … 仮想日などで強制的に前日基準にする
+     *              badgeDays … 集計日数を一時的に上書き（狙い台の機種別日数用。未指定なら共通設定）
      *
      * 戻り値: { values: {key: 累積値}, windowFiles: [...] }
      *
@@ -175,6 +177,7 @@ var MachineBadge = (function() {
         var baseIdx = allSorted.indexOf(baseFile);
         if (baseIdx === -1) return { values: {}, windowFiles: [], missingFiles: [], excludedFiles: [] };
 
+        var days = (opts.badgeDays > 0) ? opts.badgeDays : badgeDays;
         var usePrev = opts.forcePrev || (badgeBase === 'prev');
         var startIdx = usePrev ? baseIdx + 1 : baseIdx;
 
@@ -183,7 +186,7 @@ var MachineBadge = (function() {
 
         if (fillMode === 'trim') {
             // 直近 badgeDays カレンダー日を取り、その中から除外日を抜く
-            var slice = allSorted.slice(startIdx, startIdx + badgeDays);
+            var slice = allSorted.slice(startIdx, startIdx + days);
             slice.forEach(function(file) {
                 if (isExcludedDate(fileToDateKey(file))) {
                     excludedFiles.push(file);
@@ -193,7 +196,7 @@ var MachineBadge = (function() {
             });
         } else {
             // fill: 除外日はスキップしつつ、有効日が badgeDays たまるまで遡る
-            for (var i = startIdx; i < allSorted.length && windowFiles.length < badgeDays; i++) {
+            for (var i = startIdx; i < allSorted.length && windowFiles.length < days; i++) {
                 var f = allSorted[i];
                 if (isExcludedDate(fileToDateKey(f))) {
                     excludedFiles.push(f);
@@ -278,7 +281,7 @@ var MachineBadge = (function() {
      * currentFile : 表示中ファイル名（仮想日のときは仮想ファイル名でも可。集計起点は baseFileOverride で渡す）
      * dataCacheRef: グローバル dataCache
      * targetCol   : '差枚' or 'G数'
-     * opts        : { baseFileOverride: 集計起点ファイル, forcePrev: 前日基準を強制 }
+     * opts        : { baseFileOverride: 集計起点ファイル, forcePrev: 前日基準を強制, badgeDays: 集計日数の一時上書き }
      *
      * 戻り値: 各行に _machineBadge: { tako, kubi, cumVal, windowDays, baseMode } を付与したデータ
      */
@@ -292,7 +295,7 @@ var MachineBadge = (function() {
         var forcePrev = !!opts.forcePrev;
 
         // --- 累積値を計算 ---
-        var cumResult = calcCumulativeValues(baseFile, dataCacheRef, col, { forcePrev: forcePrev });
+        var cumResult = calcCumulativeValues(baseFile, dataCacheRef, col, { forcePrev: forcePrev, badgeDays: opts.badgeDays });
         var cumValues = cumResult.values || {};
         var windowFiles = cumResult.windowFiles || [];
 
@@ -455,8 +458,11 @@ var MachineBadge = (function() {
         }).join('');
     }
 
-    function renderSettingsHtml(idPrefix) {
+    // opts.daysLabel: 集計期間行のラベル（狙い台では「標準の集計期間」＝機種別未設定の機種に使う日数）
+    function renderSettingsHtml(idPrefix, opts) {
         idPrefix = idPrefix || 'mb';
+        opts = opts || {};
+        var daysLabel = opts.daysLabel || '集計期間';
 
         // 集計期間セレクト（1〜15日）。iOS では select がネイティブホイールになる
         var daysOptions = '';
@@ -468,7 +474,7 @@ var MachineBadge = (function() {
         return '<div class="mb-settings">'
             // 集計期間（選択式 1〜15）
             + '<div class="mb-settings-item">'
-            + '<span>集計期間:</span>'
+            + '<span>' + daysLabel + ':</span>'
             + '<select id="' + idPrefix + 'Days" class="mb-select">'
             + daysOptions
             + '</select>'
