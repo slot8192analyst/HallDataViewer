@@ -38,6 +38,45 @@ var IslandMap = (function() {
     function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
     // ===================
+    // 表示対象ファイル（日別タブと同じく、メモ用の仮想最新日を先頭に含む）
+    // ===================
+
+    function getFiles() {
+        return (typeof getDisplayFiles === 'function') ? getDisplayFiles() : sortFilesByDate(CSV_FILES, true);
+    }
+
+    function isVirtual(file) {
+        return !!file && (typeof isVirtualFile === 'function') && isVirtualFile(file);
+    }
+
+    function fileToDateKey(file) {
+        if (!file) return '';
+        if (isVirtual(file)) return (typeof virtualFileToDateKey === 'function') ? (virtualFileToDateKey(file) || '') : '';
+        return (typeof getDateKeyFromFilename === 'function') ? (getDateKeyFromFilename(file) || '') : '';
+    }
+
+    function currentFileName() {
+        return getFiles()[state.currentDateIndex] || null;
+    }
+
+    function currentDateKey() {
+        return fileToDateKey(currentFileName());
+    }
+
+    function isCurrentVirtual() {
+        return isVirtual(currentFileName());
+    }
+
+    function formatDateLabel(file) {
+        if (isVirtual(file)) {
+            var lbl = (typeof formatVirtualDateLabel === 'function')
+                ? formatVirtualDateLabel(fileToDateKey(file)) : fileToDateKey(file).replace(/_/g, '/');
+            return '📝 ' + lbl + ' メモ';
+        }
+        return formatDate(file) + '（' + getDayOfWeekName(getDayOfWeek(file)) + '）';
+    }
+
+    // ===================
     // 初期化
     // ===================
 
@@ -49,7 +88,21 @@ var IslandMap = (function() {
 
         await loadMachineShortNames();
         await loadIslandConfig();
+
+        // 初期表示は日別タブと同じく「最新の実データ日」（仮想日は ⏭ か日付選択で開く）
+        var initFiles = getFiles();
+        for (var fi = 0; fi < initFiles.length; fi++) {
+            if (!isVirtual(initFiles[fi])) { state.currentDateIndex = fi; break; }
+        }
+
         setupEventListeners();
+
+        if (typeof SeatMemo !== 'undefined') {
+            if (SeatMemo.init) SeatMemo.init();
+            // メモが変わったら（日別タブ・クラウド同期・ポップアップ保存）島図のメモ印を更新
+            if (SeatMemo.onChange) SeatMemo.onChange(function() { renderIslandMap(); });
+        }
+
         await render();
 
         state.initialized = true;
@@ -84,8 +137,7 @@ var IslandMap = (function() {
     // ===================
 
     async function loadUnitData() {
-        var sortedFiles = sortFilesByDate(CSV_FILES, true);
-        var currentFile = sortedFiles[state.currentDateIndex];
+        var currentFile = currentFileName();
 
         if (!currentFile) {
             state.unitDataMap = {};
@@ -124,7 +176,9 @@ var IslandMap = (function() {
 
     async function ensureBadgeWindowLoaded(currentFile) {
         if (typeof getDateKeyFromFilename !== 'function' || typeof loadMonthlyJSON !== 'function') return;
-        var dateKey = getDateKeyFromFilename(currentFile);
+        // 仮想日は最新実データ日を集計起点にする
+        var baseF = (isVirtual(currentFile) && typeof getVirtualBaseFile === 'function') ? getVirtualBaseFile() : currentFile;
+        var dateKey = baseF ? getDateKeyFromFilename(baseF) : null;
         if (!dateKey) return;
         var parts = dateKey.split('_');
         var y = parseInt(parts[0], 10);
@@ -149,8 +203,7 @@ var IslandMap = (function() {
     async function computeIslandBadges() {
         if (typeof MachineBadge === 'undefined') return;
 
-        var sortedFiles = sortFilesByDate(CSV_FILES, true);
-        var currentFile = sortedFiles[state.currentDateIndex];
+        var currentFile = currentFileName();
         if (!currentFile) return;
 
         await ensureBadgeWindowLoaded(currentFile);
@@ -160,12 +213,13 @@ var IslandMap = (function() {
         });
         if (rows.length === 0) return;
 
+        var virt = isVirtual(currentFile);
         var badged = MachineBadge.assignBadges(
             rows,
             currentFile,
             dataCache,
             MachineBadge.getTargetColumn(),
-            {}
+            virt ? { baseFileOverride: getVirtualBaseFile(), forcePrev: true } : {}
         );
 
         badged.forEach(function(row) {
@@ -216,20 +270,16 @@ var IslandMap = (function() {
     }
 
     function getIslandDateIndex() {
-        var sortedFiles = sortFilesByDate(CSV_FILES, true);
         var map = {};
-        sortedFiles.forEach(function(file) {
-            var key = (typeof getDateKeyFromFilename === 'function') ? getDateKeyFromFilename(file) : null;
+        getFiles().forEach(function(file) {
+            var key = fileToDateKey(file);
             if (key) map[key] = file;
         });
         return map;
     }
 
     function initIslandDatePickerView() {
-        var sortedFiles = sortFilesByDate(CSV_FILES, true);
-        var currentFile = sortedFiles[state.currentDateIndex];
-        var key = currentFile && typeof getDateKeyFromFilename === 'function'
-            ? getDateKeyFromFilename(currentFile) : '';
+        var key = currentDateKey();
         var m = key && key.match(/^(\d{4})_(\d{2})_(\d{2})$/);
         if (m) {
             _idpViewYear = parseInt(m[1]);
@@ -256,10 +306,7 @@ var IslandMap = (function() {
         var prevDisabled = minKey && curFirst <= minKey;
         var nextDisabled = maxKey && curLast  >= maxKey;
 
-        var sortedFiles = sortFilesByDate(CSV_FILES, true);
-        var currentFile = sortedFiles[state.currentDateIndex];
-        var currentKey = currentFile && typeof getDateKeyFromFilename === 'function'
-            ? getDateKeyFromFilename(currentFile) : '';
+        var currentKey = currentDateKey();
 
         var weekdayNames = ['日', '月', '火', '水', '木', '金', '土'];
         var weekdaysHtml = weekdayNames.map(function(w, i) {
@@ -281,8 +328,10 @@ var IslandMap = (function() {
             if (!file) {
                 cells += '<div class="date-picker-cell no-data">' + d + '</div>';
             } else {
-                var cls = 'date-picker-cell' + (isCurrent ? ' is-current' : '');
-                cells += '<div class="' + cls + '" data-file="' + file + '">' + d + '</div>';
+                var isV = isVirtual(file);
+                var cls = 'date-picker-cell' + (isCurrent ? ' is-current' : '') + (isV ? ' is-virtual' : '');
+                var mark = isV ? '<span class="cell-mark">📝</span>' : '';
+                cells += '<div class="' + cls + '" data-file="' + file + '">' + d + mark + '</div>';
             }
         }
 
@@ -316,8 +365,7 @@ var IslandMap = (function() {
             cell.addEventListener('click', function() {
                 var file = this.dataset.file;
                 if (!file) return;
-                var sortedFiles2 = sortFilesByDate(CSV_FILES, true);
-                var idx = sortedFiles2.indexOf(file);
+                var idx = getFiles().indexOf(file);
                 if (idx !== -1) {
                     state.currentDateIndex = idx;
                     render();
@@ -362,14 +410,12 @@ var IslandMap = (function() {
     }
 
     function updateDateNav() {
-        var sortedFiles = sortFilesByDate(CSV_FILES, true);
+        var sortedFiles = getFiles();
         var currentFile = sortedFiles[state.currentDateIndex];
 
         var label = document.getElementById('islandDateLabel');
         if (label && currentFile) {
-            var formattedDate = formatDate(currentFile);
-            var dayOfWeek = getDayOfWeekName(getDayOfWeek(currentFile));
-            label.textContent = formattedDate + '（' + dayOfWeek + '）';
+            label.textContent = formatDateLabel(currentFile);
         }
 
         var prevBtn = document.getElementById('islandPrevDate');
@@ -536,13 +582,37 @@ var IslandMap = (function() {
         if (subText) {
             html += '<div class="unit-sub unit-sub-neutral">' + subText + '</div>';
         }
+        if (data) html += renderMemoMark(unitStr);
         html += '</div>';
 
         return html;
     }
 
+    // 台タイル右上のメモ印（設定4/5/6 → 最大の設定を色付き数字、着席者のみなら 👤）
+    function renderMemoMark(unitStr) {
+        if (typeof SeatMemo === 'undefined') return '';
+        var key = currentDateKey();
+        if (!key) return '';
+        var memo = SeatMemo.getMemo(key, unitStr);
+        if (!memo) return '';
+        var settings = (memo.setting || []).map(String).sort();
+        var html = '';
+        if (settings.length > 0) {
+            html = '<span class="unit-memo-mark memo-set-' + settings[settings.length - 1] + '">'
+                 + settings.join('') + '</span>';
+        } else if (memo.person) {
+            html = '<span class="unit-memo-mark unit-memo-person">👤</span>';
+        }
+        return html;
+    }
+
     function getUnitStyle(data) {
         if (!data) return 'background: var(--bg-base); opacity: 0.4;';
+
+        // 仮想日（差枚などの実データなし）: 差枚モードは無色。バッジモードは通常どおり前日基準で表示
+        if (isCurrentVirtual() && state.viewMode === 'diff') {
+            return 'background: #2a2a2a; color: #fff;';
+        }
 
         var bgColor = '';
         var textColor = '';
@@ -578,6 +648,7 @@ var IslandMap = (function() {
 
         switch (state.viewMode) {
             case 'diff':
+                if (isCurrentVirtual()) return '';
                 var diff = parseInt(String(data['差枚']).replace(/[+,]/g, '')) || 0;
                 return (diff >= 0 ? '+' : '') + diff.toLocaleString();
 
@@ -650,6 +721,24 @@ var IslandMap = (function() {
 
             html += renderDetailRow('機種名', data['機種名'] || '-');
 
+            if (isCurrentVirtual()) {
+                // 仮想日: 実データなし。バッジ・位置・メモのみ
+                if (data['_machineBadge'] && typeof MachineBadge !== 'undefined' && state.viewMode === 'badge') {
+                    html += renderDetailRow('凹みバッジ', MachineBadge.renderBadgeInner(data['_machineBadge']));
+                }
+                if (typeof renderPositionTags === 'function') {
+                    var vPos = renderPositionTags(unitNum, { compact: false });
+                    if (vPos) html += renderDetailRow('位置', vPos);
+                }
+                html += '</div>';
+                html += renderMemoSection();
+                body.innerHTML = html;
+                mountMemoEditor(unitNum, data);
+                modal.classList.add('active');
+                state.selectedUnit = unitNum;
+                return;
+            }
+
             var diff = parseInt(String(data['差枚']).replace(/[+,]/g, '')) || 0;
             var diffClass = diff > 0 ? 'plus' : diff < 0 ? 'minus' : '';
             html += renderDetailRow('差枚', '<span class="' + diffClass + '">' + (diff >= 0 ? '+' : '') + diff.toLocaleString() + '枚</span>');
@@ -687,11 +776,43 @@ var IslandMap = (function() {
             }
 
             html += '</div>';
+            html += renderMemoSection();
             body.innerHTML = html;
+            mountMemoEditor(unitNum, data);
         }
 
         modal.classList.add('active');
         state.selectedUnit = unitNum;
+    }
+
+    // ポップアップ内のメモ欄（日別タブと同じメモを共有）
+    function renderMemoSection() {
+        if (typeof SeatMemo === 'undefined' || !SeatMemo.mountEditor) return '';
+        return '<div class="unit-detail-memo">'
+             +   '<div class="unit-detail-memo-title">📝 着席メモ <span class="unit-detail-memo-date">' + escapeText(dateLabelShort()) + '</span></div>'
+             +   '<div id="islandUnitMemoForm"></div>'
+             + '</div>';
+    }
+
+    function dateLabelShort() {
+        var f = currentFileName();
+        if (!f) return '';
+        return isVirtual(f) ? formatDateLabel(f).replace('📝 ', '').replace(' メモ', '（メモ用）') : formatDateLabel(f);
+    }
+
+    function escapeText(str) {
+        return String(str === null || str === undefined ? '' : str)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function mountMemoEditor(unitNum, data) {
+        if (typeof SeatMemo === 'undefined' || !SeatMemo.mountEditor) return;
+        var root = document.getElementById('islandUnitMemoForm');
+        var key = currentDateKey();
+        if (!root || !key) return;
+        SeatMemo.mountEditor(root, key, unitNum, data ? (data['機種名'] || '') : '', {
+            onDone: hideUnitDetail
+        });
     }
 
     function renderDetailRow(label, value) {
@@ -736,7 +857,7 @@ var IslandMap = (function() {
 
         if (prevBtn) {
             prevBtn.addEventListener('click', function() {
-                var sortedFiles = sortFilesByDate(CSV_FILES, true);
+                var sortedFiles = getFiles();
                 if (state.currentDateIndex < sortedFiles.length - 1) {
                     state.currentDateIndex++;
                     render();
@@ -748,6 +869,16 @@ var IslandMap = (function() {
             nextBtn.addEventListener('click', function() {
                 if (state.currentDateIndex > 0) {
                     state.currentDateIndex--;
+                    render();
+                }
+            });
+        }
+
+        var latestBtn = document.getElementById('islandLatestDate');
+        if (latestBtn) {
+            latestBtn.addEventListener('click', function() {
+                if (state.currentDateIndex !== 0) {
+                    state.currentDateIndex = 0;
                     render();
                 }
             });

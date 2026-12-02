@@ -568,3 +568,36 @@
     transform: none;
     box-shadow: none;
 }
+
+
+/* ===== 台タイルのメモ印（着席メモ） ===== */
+.island-unit { position: relative; }
+.unit-memo-mark {
+    position: absolute;
+    top: 0;
+    right: 0;
+    padding: 0 3px;
+    border-radius: 0 var(--radius-sm) 0 var(--radius-sm);
+    font-size: 8px;
+    font-weight: bold;
+    line-height: 1.4;
+    color: #fff;
+    letter-spacing: 0;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.unit-memo-mark.unit-memo-person { background: var(--color-info, #4a90e2); }
+
+/* ===== 台ポップアップ内のメモ欄 ===== */
+.unit-detail-memo {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-light);
+}
+.unit-detail-memo-title {
+    font-weight: bold;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+.unit-detail-memo-date { margin-left: auto; font-size: var(--font-size-sm); font-weight: normal; opacity: 0.8; }

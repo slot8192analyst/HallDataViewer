@@ -1,7 +1,9 @@
 // ===================
 // 着席メモ（SeatMemo）
 //
-// 「誰が座っていたか」「設定がどれだったか」を 日付×台番号 で1件メモする。
+// 「誰が座っていたか（着席者）」「設定がどれだったか（4/5/6）」を 日付×台番号 で1件メモする。
+// 設定は 4・5・6 のバッジをクリックして有効/無効を切り替える（有効なものだけ保存＝サーバへ送る）。
+// 日別タブ（モーダル）とヒートマップ（台ポップアップ内）で同じメモ・同じ入力UIを共有する。
 // 保存: localStorage（常時・ソースオブトゥルース）＋ Cloudflare D1（任意・同期できれば上乗せ）。
 //
 // 入力UIは「日別タブのメモ列セルをクリック → 小さなモーダルを開く」方式。
@@ -14,19 +16,16 @@ var SeatMemo = (function() {
     var MEMO_API_URL = 'https://aim-api.slot8192analyst.workers.dev/api/memo';
 
     var STORAGE_KEY = 'seatMemoState';
-    var AUTHOR_KEY  = 'aimSheetAuthor';
 
-    var SETTINGS = ['1', '2', '3', '4', '5', '6'];
+    var SETTINGS = ['4', '5', '6'];
 
     // memos[dateKey][daiban] = { machine, person, setting:[..], author, updatedAt }
     var memos = {};
-    var author = '';
+    var author = '';   // 旧仕様の記録者（入力UIは廃止。互換のため空文字で送る）
     var initialized = false;
+    var changeListeners = [];
     var cloudPulled = false;
 
-    // モーダルの現在編集対象
-    var editorCtx = { dateKey: null, daiban: null, machine: '' };
-    var editorSelectedSetting = {};
     var modalBuilt = false;
 
     // ========== ストレージ（ローカル） ==========
@@ -39,15 +38,10 @@ var SeatMemo = (function() {
                 if (parsed && typeof parsed === 'object') memos = parsed;
             }
         } catch (e) {}
-        try { author = localStorage.getItem(AUTHOR_KEY) || ''; } catch (e) {}
     }
 
     function saveLocal() {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(memos)); } catch (e) {}
-    }
-
-    function saveAuthor() {
-        try { localStorage.setItem(AUTHOR_KEY, author); } catch (e) {}
     }
 
     // ========== メモ操作（ローカル） ==========
@@ -67,7 +61,7 @@ var SeatMemo = (function() {
             machine:   payload.machine || '',
             person:    payload.person  || '',
             setting:   payload.setting || [],
-            author:    payload.author  || author || '',
+            author:    '',
             updatedAt: Date.now()
         };
         saveLocal();
@@ -180,7 +174,102 @@ var SeatMemo = (function() {
         return [];
     }
 
-    // ========== 入力モーダル（動的生成） ==========
+    // ========== 入力フォーム（日別モーダル・ヒートマップ共用） ==========
+
+    /**
+     * 指定の要素 root にメモ入力フォーム（着席者＋設定4/5/6バッジ＋保存/削除）を描画する。
+     * @param {Element} root
+     * @param {string} dateKey - 日付キー（YYYY_MM_DD）。仮想日キーでも可
+     * @param {string} daiban  - 台番号
+     * @param {string} machine - 機種名（保存に使用）
+     * @param {Object} [opts]  - { onDone: function(kind) }  kind: 'save' | 'delete'
+     */
+    function mountEditor(root, dateKey, daiban, machine, opts) {
+        if (!root || !dateKey || !daiban) return;
+        if (!initialized) { loadLocal(); initialized = true; }
+        opts = opts || {};
+        daiban = String(daiban);
+
+        var existing = getMemo(dateKey, daiban);
+        var selected = {};
+        if (existing && existing.setting) {
+            existing.setting.forEach(function(s) {
+                s = String(s);
+                if (SETTINGS.indexOf(s) !== -1) selected[s] = true;
+            });
+        }
+        var machineName = machine || (existing ? existing.machine : '') || '';
+
+        root.innerHTML =
+              '<div class="memo-edit-row">'
+            +   '<label class="memo-field-label">着席者</label>'
+            +   '<input type="text" class="memo-edit-person" placeholder="例: 常連の○○さん（空欄可）" maxlength="40">'
+            + '</div>'
+            + '<div class="memo-edit-row">'
+            +   '<label class="memo-field-label">設定</label>'
+            +   '<div class="memo-setting-toggles">'
+            +     SETTINGS.map(function(s) {
+                        return '<button type="button" class="memo-badge memo-setting-badge memo-setting-toggle memo-set-' + s
+                            + (selected[s] ? ' is-on' : '') + '" data-setting="' + s + '"'
+                            + ' aria-pressed="' + (selected[s] ? 'true' : 'false') + '">' + s + '</button>';
+                    }).join('')
+            +   '</div>'
+            +   '<span class="memo-toggle-hint">タップで有効/無効</span>'
+            + '</div>'
+            + '<div class="memo-edit-actions">'
+            +   (existing ? '<button type="button" class="btn-reset memo-edit-delete">🗑️ 削除</button>' : '')
+            +   '<button type="button" class="modal-btn primary memo-edit-save">💾 保存</button>'
+            + '</div>';
+
+        var personInput = root.querySelector('.memo-edit-person');
+        if (personInput) personInput.value = existing ? (existing.person || '') : '';
+
+        root.querySelectorAll('.memo-setting-toggle').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var s = this.dataset.setting;
+                if (selected[s]) delete selected[s]; else selected[s] = true;
+                var on = !!selected[s];
+                this.classList.toggle('is-on', on);
+                this.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+        });
+
+        var saveBtn = root.querySelector('.memo-edit-save');
+        if (saveBtn) saveBtn.addEventListener('click', function() {
+            var personVal = personInput ? personInput.value.trim() : '';
+            var settingArr = Object.keys(selected).sort();
+
+            if (!personVal && settingArr.length === 0) {
+                // 何も有効でない → 保存しない（既存メモがあれば削除扱い）
+                if (existing) {
+                    deleteMemo(dateKey, daiban);
+                    afterChange('🗑️ ' + daiban + '番のメモを削除しました');
+                    if (opts.onDone) opts.onDone('delete');
+                } else {
+                    toast('「着席者」か「設定（4/5/6）」のどちらかを入力してください');
+                }
+                return;
+            }
+
+            upsertMemo(dateKey, daiban, {
+                machine: machineName,
+                person: personVal,
+                setting: settingArr
+            });
+            afterChange('💾 メモを保存しました（' + daiban + '番）');
+            if (opts.onDone) opts.onDone('save');
+        });
+
+        var delBtn = root.querySelector('.memo-edit-delete');
+        if (delBtn) delBtn.addEventListener('click', function() {
+            if (!confirm(daiban + '番のメモを削除しますか？')) return;
+            deleteMemo(dateKey, daiban);
+            afterChange('🗑️ ' + daiban + '番のメモを削除しました');
+            if (opts.onDone) opts.onDone('delete');
+        });
+    }
+
+    // ========== 入力モーダル（日別タブ用・動的生成） ==========
 
     function buildModal() {
         if (modalBuilt) return;
@@ -197,22 +286,7 @@ var SeatMemo = (function() {
             +   '</div>'
             +   '<div class="app-modal-body">'
             +     '<div class="memo-edit-target" id="memoEditTarget"></div>'
-            +     '<div class="memo-edit-row">'
-            +       '<label class="memo-field-label">記録者</label>'
-            +       '<input type="text" id="memoEditAuthor" placeholder="あなたの名前" maxlength="20">'
-            +     '</div>'
-            +     '<div class="memo-edit-row">'
-            +       '<label class="memo-field-label">誰が</label>'
-            +       '<input type="text" id="memoEditPerson" placeholder="例: 常連の○○さん（空欄可）">'
-            +     '</div>'
-            +     '<div class="memo-edit-row">'
-            +       '<label class="memo-field-label">設定</label>'
-            +       '<div class="memo-setting-checks" id="memoEditSettingChecks"></div>'
-            +     '</div>'
-            +   '</div>'
-            +   '<div class="app-modal-footer">'
-            +     '<button class="btn-reset" id="memoEditDelete">🗑️ 削除</button>'
-            +     '<button class="modal-btn primary" id="memoEditSave">💾 保存</button>'
+            +     '<div id="memoEditForm"></div>'
             +   '</div>'
             + '</div>';
         document.body.appendChild(modal);
@@ -221,18 +295,7 @@ var SeatMemo = (function() {
         modal.addEventListener('click', function(e) {
             if (e.target === modal) closeEditor();
         });
-
         document.getElementById('memoEditClose').addEventListener('click', closeEditor);
-        document.getElementById('memoEditSave').addEventListener('click', saveFromModal);
-        document.getElementById('memoEditDelete').addEventListener('click', deleteFromModal);
-
-        var authorInput = document.getElementById('memoEditAuthor');
-        if (authorInput) {
-            authorInput.addEventListener('input', function() {
-                author = this.value.trim();
-                saveAuthor();
-            });
-        }
 
         // Escで閉じる
         document.addEventListener('keydown', function(e) {
@@ -240,24 +303,6 @@ var SeatMemo = (function() {
                 var m = document.getElementById('memoEditModal');
                 if (m && m.classList.contains('open')) closeEditor();
             }
-        });
-    }
-
-    function renderEditorSettingChecks() {
-        var wrap = document.getElementById('memoEditSettingChecks');
-        if (!wrap) return;
-        wrap.innerHTML = SETTINGS.map(function(s) {
-            var checked = editorSelectedSetting[s] ? ' checked' : '';
-            return '<label class="memo-setting-chip memo-set-chip-' + s + '">'
-                + '<input type="checkbox" class="memo-edit-setting-cb" value="' + s + '"' + checked + '>'
-                + '<span>設定' + s + '</span>'
-                + '</label>';
-        }).join('');
-        wrap.querySelectorAll('.memo-edit-setting-cb').forEach(function(cb) {
-            cb.addEventListener('change', function() {
-                if (this.checked) editorSelectedSetting[this.value] = true;
-                else delete editorSelectedSetting[this.value];
-            });
         });
     }
 
@@ -272,13 +317,7 @@ var SeatMemo = (function() {
         if (!initialized) { loadLocal(); initialized = true; }
         buildModal();
 
-        editorCtx = { dateKey: dateKey, daiban: String(daiban), machine: machine || '' };
-
         var existing = getMemo(dateKey, String(daiban));
-        editorSelectedSetting = {};
-        if (existing && existing.setting) {
-            existing.setting.forEach(function(s) { editorSelectedSetting[String(s)] = true; });
-        }
 
         // 対象表示
         var targetEl = document.getElementById('memoEditTarget');
@@ -290,18 +329,9 @@ var SeatMemo = (function() {
                 + '<span class="memo-edit-date">' + escapeHtml(dateKeyToLabel(dateKey)) + '</span>';
         }
 
-        // 入力欄初期値
-        var authorInput = document.getElementById('memoEditAuthor');
-        if (authorInput) authorInput.value = author || (existing ? existing.author : '') || '';
-
-        var personInput = document.getElementById('memoEditPerson');
-        if (personInput) personInput.value = existing ? (existing.person || '') : '';
-
-        renderEditorSettingChecks();
-
-        // 削除ボタンは既存メモがあるときだけ有効
-        var delBtn = document.getElementById('memoEditDelete');
-        if (delBtn) delBtn.style.display = existing ? '' : 'none';
+        mountEditor(document.getElementById('memoEditForm'), dateKey, daiban, machine, {
+            onDone: closeEditor
+        });
 
         var modal = document.getElementById('memoEditModal');
         if (modal) modal.classList.add('open');
@@ -312,47 +342,22 @@ var SeatMemo = (function() {
         if (modal) modal.classList.remove('open');
     }
 
-    function saveFromModal() {
-        var personInput = document.getElementById('memoEditPerson');
-        var personVal = personInput ? personInput.value.trim() : '';
-        var settingArr = Object.keys(editorSelectedSetting).sort();
-
-        if (!personVal && settingArr.length === 0) {
-            // 既存メモがあって両方空 → 削除扱い、無ければ何もしない
-            var existing = getMemo(editorCtx.dateKey, editorCtx.daiban);
-            if (existing) {
-                deleteMemo(editorCtx.dateKey, editorCtx.daiban);
-                afterChange('🗑️ ' + editorCtx.daiban + '番のメモを削除しました');
-            } else {
-                alert('「誰が座っていたか」か「設定」のどちらかは入力してください。');
-                return;
-            }
-            closeEditor();
-            return;
-        }
-
-        upsertMemo(editorCtx.dateKey, editorCtx.daiban, {
-            machine: editorCtx.machine,
-            person: personVal,
-            setting: settingArr,
-            author: author
-        });
-
-        closeEditor();
-        afterChange('💾 メモを保存しました（' + editorCtx.daiban + '番）');
-    }
-
-    function deleteFromModal() {
-        if (!confirm(editorCtx.daiban + '番のメモを削除しますか？')) return;
-        deleteMemo(editorCtx.dateKey, editorCtx.daiban);
-        closeEditor();
-        afterChange('🗑️ ' + editorCtx.daiban + '番のメモを削除しました');
-    }
-
-    // 保存・削除後の共通処理：日別テーブルを再描画
+    // 保存・削除後の共通処理：トースト＋日別テーブル再描画＋購読者（ヒートマップ等）へ通知
     function afterChange(msg) {
         toast(msg);
-        if (typeof filterAndRender === 'function') filterAndRender();
+        if (typeof filterAndRender === 'function' && document.getElementById('data-table')) {
+            filterAndRender();
+        }
+        notifyChange();
+    }
+
+    // メモ変更の購読（ヒートマップが再描画に使う）
+    function onChange(fn) {
+        if (typeof fn === 'function') changeListeners.push(fn);
+    }
+
+    function notifyChange() {
+        changeListeners.forEach(function(fn) { try { fn(); } catch (e) {} });
     }
 
     // ========== 日付ラベル ==========
@@ -385,7 +390,9 @@ var SeatMemo = (function() {
         if (!cloudPulled) {
             cloudPulled = true;
             cloudPull().then(function(ok) {
-                if (ok && typeof filterAndRender === 'function') filterAndRender();
+                if (!ok) return;
+                if (typeof filterAndRender === 'function' && document.getElementById('data-table')) filterAndRender();
+                notifyChange();
             });
         }
     }
@@ -409,6 +416,8 @@ var SeatMemo = (function() {
     return {
         init: init,
         openEditor: openEditor,
+        mountEditor: mountEditor,
+        onChange: onChange,
         getForDate: getForDate,
         getMemo: getMemo,
         summaryText: summaryText,
