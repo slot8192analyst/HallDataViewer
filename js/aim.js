@@ -375,7 +375,7 @@ var AimSheet = (function() {
     // 機種ごとの凹み日数（daysMap[機種名]、無ければ標準=共通設定の集計期間）でバッジを付与する。
     // assignBadges は機種内ランキングなので、日数が同じ機種ごとにまとめて計算して結合する。
     // 標準日数のグループを最後に計算し、MachineBadge の「集計に使った日」表示が標準日数の窓になるようにする。
-    function assignBadgesPerMachine(rawData, file, daysMap) {
+    function assignBadgesPerMachine(rawData, file, daysMap, extraOpts) {
         var stdDays = MachineBadge.getBadgeDays();
         var col = MachineBadge.getTargetColumn();
         var groups = {};
@@ -391,7 +391,7 @@ var AimSheet = (function() {
         });
         var out = [];
         keys.forEach(function(d) {
-            out = out.concat(MachineBadge.assignBadges(groups[d], file, dataCache, col, { badgeDays: d }));
+            out = out.concat(MachineBadge.assignBadges(groups[d], file, dataCache, col, Object.assign({ badgeDays: d }, extraOpts || {})));
         });
         return out;
     }
@@ -1769,5 +1769,74 @@ var AimSheet = (function() {
         return String(str).replace(/["\\]/g, '\\$&');
     }
 
-    return { setupEvents: setupEvents, render: render, open: open, close: close, exportImage: exportImage };
+    // ========== 公開: 他タブ（島図の「狙い」モード）からシートを使うための窓口 ==========
+
+    // クラウドのシート一覧 → [{ author, date_key }]
+    function listCloudSheets() {
+        return fetch(AIM_API_URL)
+            .then(function(r) { return r.json(); })
+            .then(function(res) { return (res && res.sheets) ? res.sheets : []; });
+    }
+
+    // クラウドのシート本体（placement 等）を取得。無ければ null。
+    function fetchCloudSheet(targetAuthor) {
+        return fetch(AIM_API_URL + '?author=' + encodeURIComponent(targetAuthor))
+            .then(function(r) {
+                if (!r.ok) throw new Error('not found');
+                return r.json();
+            })
+            .then(function(res) { return (res && res.data) ? res.data : null; });
+    }
+
+    /**
+     * シートの条件（掲載機種・個別ゾーン上書き・狙わない・機種別凹み日数）で、
+     * 指定の台レコード群から「狙い台」を割り出す。
+     *   sheetData : クラウドのシート data
+     *   rows      : 対象日の台レコード配列（機種名・台番号を含む）
+     *   file      : 凹み集計の起点ファイル
+     *   extraOpts : MachineBadge.assignBadges への追加オプション（forceBase 等）
+     * 戻り値: { 台番号(数字文字列): { machine, kubi, zone, cumVal } }
+     */
+    function computeTargets(sheetData, rows, file, extraOpts) {
+        var out = {};
+        if (typeof MachineBadge === 'undefined' || !sheetData || !rows || !rows.length) return out;
+        var placement = sheetData.placement || {};
+        var perUnit   = sheetData.perUnit   || {};
+        var excluded  = sheetData.excluded  || {};
+        var daysMap   = sanitizeDaysMap(sheetData.daysByMachine);
+
+        // シートに載っている機種だけが対象（機種内ランキングなので機種単位で絞って問題ない）
+        var target = rows.filter(function(r) { return placement[r['機種名']] !== undefined; });
+        if (!target.length) return out;
+
+        var zoneIds = ZONES.map(function(z) { return z.id; });
+        var badged = assignBadgesPerMachine(target, file, daysMap, extraOpts);
+        badged.forEach(function(row) {
+            var mb = row['_machineBadge'];
+            if (!mb || mb.kubi === null || mb.kubi === undefined) return;
+            if (KUBI_RANKS.indexOf(mb.kubi) === -1) return;
+            var machine = row['機種名'] || '';
+            var pk = chipKey(machine, mb.kubi);
+            if (excluded[pk]) return;
+            var zone = (perUnit[pk] !== undefined) ? perUnit[pk] : (placement[machine] || 'other');
+            if (zoneIds.indexOf(zone) === -1) return;
+            var num = String(row['台番号']).replace(/\D/g, '');
+            if (!num) return;
+            out[num] = {
+                machine: machine,
+                kubi: mb.kubi,
+                zone: zone,
+                cumVal: (mb.cumVal !== null && mb.cumVal !== undefined) ? mb.cumVal : null
+            };
+        });
+        return out;
+    }
+
+    function getZones() { return ZONES.map(function(z) { return { id: z.id, label: z.label }; }); }
+
+    return {
+        setupEvents: setupEvents, render: render, open: open, close: close, exportImage: exportImage,
+        listCloudSheets: listCloudSheets, fetchCloudSheet: fetchCloudSheet,
+        computeTargets: computeTargets, getZones: getZones
+    };
 })();

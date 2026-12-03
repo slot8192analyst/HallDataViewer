@@ -13,7 +13,24 @@ var IslandMap = (function() {
         currentDateIndex: 0,
         viewMode: 'diff',
         selectedUnit: null,
-        initialized: false
+        initialized: false,
+        // 狙いモード（狙い目シート）
+        aimSheets: null,        // クラウドのシート一覧 [{author, date_key}]（null=未取得）
+        aimAuthor: '',          // 選択中シートの作成者
+        aimSheetCache: {},      // author → シート data
+        aimTargets: {},         // 台番号(数字) → { machine, kubi, zone, cumVal }
+        aimStatus: '',          // '' | 'loading' | 'error' | 'nosheet' | 'noaim'
+        aimToken: 0             // 非同期の取り違え防止
+    };
+
+    var AIM_AUTHOR_KEY = 'islandAimSheetAuthor';
+
+    // 狙いモードのゾーン配色（theme.css の --color-zone-* と同じ。明度計算のため16進で持つ）
+    var AIM_ZONE_COLORS = {
+        top:   '#ef4444',
+        high:  '#f97316',
+        other: '#fbbf24',
+        last:  '#6b7280'
     };
 
     // ヒートマップの色設定（赤系統一・差枚モード用）
@@ -230,6 +247,120 @@ var IslandMap = (function() {
         });
     }
 
+    // ===================
+    // 狙いモード（狙い目シート）
+    // 狙い台シート（クラウド）の条件（掲載機種・個別ゾーン・狙わない・機種別凹み日数）で
+    // 表示中の日に狙う台を割り出し、島図上で目立たせる。
+    // 凹みは「表示日の前日まで」の実績で判定（仮想日は最新実データ日までの実績）。
+    // ===================
+
+    function aimAvailable() {
+        return typeof AimSheet !== 'undefined' && typeof AimSheet.computeTargets === 'function';
+    }
+
+    function loadAimSheetList(force) {
+        if (!aimAvailable()) return Promise.resolve([]);
+        if (state.aimSheets && !force) return Promise.resolve(state.aimSheets);
+        return AimSheet.listCloudSheets().then(function(sheets) {
+            state.aimSheets = sheets || [];
+            return state.aimSheets;
+        });
+    }
+
+    function renderAimSheetSelect() {
+        var sel = document.getElementById('islandAimSheetSelect');
+        if (!sel) return;
+        var sheets = state.aimSheets || [];
+        var opts = ['<option value="">シートを選択...</option>'];
+        sheets.forEach(function(sh) {
+            var label = sh.author + (sh.date_key ? '（' + String(sh.date_key).replace(/_/g, '/') + '）' : '');
+            opts.push('<option value="' + escapeText(sh.author).replace(/"/g, '&quot;') + '">' + escapeText(label) + '</option>');
+        });
+        sel.innerHTML = opts.join('');
+        var exists = sheets.some(function(sh) { return sh.author === state.aimAuthor; });
+        if (!exists) state.aimAuthor = '';
+        sel.value = state.aimAuthor;
+    }
+
+    function loadAimSheetData(author) {
+        if (!author) return Promise.resolve(null);
+        if (state.aimSheetCache[author]) return Promise.resolve(state.aimSheetCache[author]);
+        return AimSheet.fetchCloudSheet(author).then(function(data) {
+            if (data) state.aimSheetCache[author] = data;
+            return data;
+        });
+    }
+
+    // 表示中の日の狙い台を計算して state.aimTargets に入れる
+    async function computeAimTargets() {
+        var token = ++state.aimToken;
+        state.aimTargets = {};
+        state.aimStatus = '';
+
+        if (!aimAvailable() || typeof MachineBadge === 'undefined') { state.aimStatus = 'error'; return; }
+        if (!state.aimAuthor) { state.aimStatus = 'nosheet'; return; }
+
+        var sheet = null;
+        try {
+            sheet = await loadAimSheetData(state.aimAuthor);
+        } catch (e) {
+            console.warn('狙い目シートの読み込みエラー:', e);
+            if (token === state.aimToken) state.aimStatus = 'error';
+            return;
+        }
+        if (token !== state.aimToken) return;   // 後発の計算に任せる
+        if (!sheet) { state.aimStatus = 'error'; return; }
+
+        var currentFile = currentFileName();
+        if (!currentFile) return;
+        await ensureBadgeWindowLoaded(currentFile);
+        if (token !== state.aimToken) return;
+
+        var rows = Object.keys(state.unitDataMap).map(function(k) { return state.unitDataMap[k]; });
+        var virt = isVirtual(currentFile);
+        // 通常日: 当日を含めず前日までで判定 / 仮想日: 最新実データ日までで判定
+        var baseFile = virt ? getVirtualBaseFile() : currentFile;
+        var targets = AimSheet.computeTargets(sheet, rows, baseFile, { forceBase: virt ? 'current' : 'prev' });
+        if (token !== state.aimToken) return;
+
+        state.aimTargets = targets;
+        if (Object.keys(targets).length === 0) state.aimStatus = 'noaim';
+    }
+
+    function aimZoneLabel(zoneId) {
+        var zs = aimAvailable() ? AimSheet.getZones() : [];
+        for (var i = 0; i < zs.length; i++) { if (zs[i].id === zoneId) return zs[i].label; }
+        return '';
+    }
+
+    function refreshAimMode() {
+        // 選択UIと凡例を即反映 → 計算 → 再描画
+        state.aimStatus = 'loading';
+        renderLegend();
+        return computeAimTargets().then(function() {
+            renderLegend();
+            renderIslandMap();
+        });
+    }
+
+    function enterAimMode() {
+        var ctrl = document.getElementById('islandAimControls');
+        if (ctrl) ctrl.hidden = false;
+        try { if (!state.aimAuthor) state.aimAuthor = localStorage.getItem(AIM_AUTHOR_KEY) || ''; } catch (e) {}
+        state.aimStatus = 'loading';
+        renderLegend();
+        renderIslandMap();
+        loadAimSheetList(false).then(function() {
+            renderAimSheetSelect();
+        }).catch(function(e) {
+            console.warn('狙い目シート一覧の取得エラー:', e);
+            state.aimSheets = [];
+            renderAimSheetSelect();
+        }).then(function() {
+            if (state.viewMode === 'aim') return refreshAimMode();
+        });
+    }
+
     var _islandBadgeSheet = null;
 
     function ensureIslandBadgeSheet() {
@@ -404,6 +535,9 @@ var IslandMap = (function() {
         updateDateNav();
         if (state.viewMode === 'badge') {
             await computeIslandBadges();
+        } else if (state.viewMode === 'aim') {
+            state.aimStatus = 'loading';
+            await computeAimTargets();
         }
         renderLegend();
         renderIslandMap();
@@ -450,9 +584,29 @@ var IslandMap = (function() {
                 { color: BADGE_COLORS.tako[3], label: 'タコだし 3位' }
             ]);
             html += '<span class="legend-hint">両方に該当する台は死に台側の色を優先表示／数値は累積差枚（設定は⚙️）</span>';
+        } else if (state.viewMode === 'aim') {
+            html = renderAimLegend();
         }
 
         container.innerHTML = html;
+    }
+
+    function renderAimLegend() {
+        if (state.aimStatus === 'loading') return '<span class="legend-hint">狙い目シートを読み込み中...</span>';
+        if (state.aimStatus === 'nosheet') return '<span class="legend-hint">🎯 上のセレクトから狙い目シートを選んでください</span>';
+        if (state.aimStatus === 'error') return '<span class="legend-hint">⚠️ 狙い目シートを読み込めませんでした（🔄で再試行）</span>';
+
+        var zones = aimAvailable() ? AimSheet.getZones() : [];
+        var html = renderHeatmapLegend(zones.map(function(z) {
+            return { color: AIM_ZONE_COLORS[z.id] || '#888', label: z.label };
+        }));
+        var n = Object.keys(state.aimTargets).length;
+        if (state.aimStatus === 'noaim') {
+            html += '<span class="legend-hint">この日はシートの条件に該当する台がありません</span>';
+        } else {
+            html += '<span class="legend-hint">🎯 ' + n + '台／色は入場順ゾーン・💀は凹み順位／前日までの実績で判定</span>';
+        }
+        return html;
     }
 
     function renderHeatmapLegend(items) {
@@ -576,7 +730,14 @@ var IslandMap = (function() {
         var machineName = data ? getShortMachineName(data['機種名']) : '';
         var dataClass = data ? '' : ' no-data';
 
+        var aimInfo = null;
+        if (data && state.viewMode === 'aim' && state.aimStatus !== 'loading') {
+            aimInfo = state.aimTargets[unitStr] || null;
+            dataClass += aimInfo ? ' isl-aim-target' : ' isl-aim-dim';
+        }
+
         var html = '<div class="island-unit' + dataClass + '" data-unit="' + unitStr + '" style="' + style + '">';
+        if (aimInfo) html += '<span class="unit-aim-mark">💀' + aimInfo.kubi + '</span>';
         html += '<div class="unit-number">' + unitStr + '</div>';
         html += '<div class="unit-machine">' + machineName + '</div>';
         if (subText) {
@@ -635,6 +796,17 @@ var IslandMap = (function() {
                 }
                 break;
 
+            case 'aim':
+                var aim = state.aimTargets[String(data['台番号']).replace(/\D/g, '')];
+                if (aim && state.aimStatus !== 'loading') {
+                    bgColor = AIM_ZONE_COLORS[aim.zone] || '#888';
+                    textColor = getBrightness(bgColor) > 140 ? '#000' : '#fff';
+                } else {
+                    bgColor = '#2a2a2a';
+                    textColor = '#fff';
+                }
+                break;
+
             default:
                 bgColor = '#3a3a3a';
                 textColor = '#fff';
@@ -657,6 +829,10 @@ var IslandMap = (function() {
                 if (!badge || badge.cumVal === null || badge.cumVal === undefined) return '-';
                 // 数値色は個別指定せず、getUnitStyleが決めた文字色（白/黒）を継承する
                 return (badge.cumVal >= 0 ? '+' : '') + badge.cumVal.toLocaleString();
+
+            case 'aim':
+                var aimT = state.aimTargets[String(data['台番号']).replace(/\D/g, '')];
+                return (aimT && state.aimStatus !== 'loading') ? aimZoneLabel(aimT.zone) : '';
 
             default:
                 return '';
@@ -730,6 +906,7 @@ var IslandMap = (function() {
                     var vPos = renderPositionTags(unitNum, { compact: false });
                     if (vPos) html += renderDetailRow('位置', vPos);
                 }
+                html += renderAimDetailRow(unitNum);
                 html += '</div>';
                 html += renderMemoSection();
                 body.innerHTML = html;
@@ -757,6 +934,7 @@ var IslandMap = (function() {
             if (data['_machineBadge']) {
                 html += renderDetailRow('凹みバッジ', MachineBadge.renderBadgeInner(data['_machineBadge']));
             }
+            html += renderAimDetailRow(unitNum);
 
             var tags = data['_matchedTags'] || [];
             if (tags.length > 0 && typeof TagEngine !== 'undefined') {
@@ -815,6 +993,15 @@ var IslandMap = (function() {
         });
     }
 
+    function renderAimDetailRow(unitNum) {
+        if (state.viewMode !== 'aim') return '';
+        var t = state.aimTargets[String(unitNum)];
+        if (!t) return '';
+        var cum = (t.cumVal !== null && t.cumVal !== undefined)
+            ? '（累積 ' + (t.cumVal >= 0 ? '+' : '') + t.cumVal.toLocaleString() + '枚）' : '';
+        return renderDetailRow('🎯 狙い', escapeText(aimZoneLabel(t.zone)) + ' ／ 💀凹み' + t.kubi + '位' + escapeText(cum));
+    }
+
     function renderDetailRow(label, value) {
         return '<div class="unit-detail-row">' +
                '<span class="unit-detail-label">' + label + '</span>' +
@@ -839,8 +1026,12 @@ var IslandMap = (function() {
 
         var settingsBtn = document.getElementById('islandBadgeSettingsBtn');
         if (settingsBtn) settingsBtn.hidden = (mode !== 'badge');
+        var aimCtrl = document.getElementById('islandAimControls');
+        if (aimCtrl) aimCtrl.hidden = (mode !== 'aim');
 
-        if (mode === 'badge') {
+        if (mode === 'aim') {
+            enterAimMode();
+        } else if (mode === 'badge') {
             computeIslandBadges().then(function() {
                 renderLegend();
                 renderIslandMap();
@@ -904,6 +1095,29 @@ var IslandMap = (function() {
             badgeSettingsBtn.addEventListener('click', function() {
                 var sheet = ensureIslandBadgeSheet();
                 if (sheet) sheet.open();
+            });
+        }
+
+        var aimSel = document.getElementById('islandAimSheetSelect');
+        if (aimSel) {
+            aimSel.addEventListener('change', function() {
+                state.aimAuthor = this.value;
+                try { localStorage.setItem(AIM_AUTHOR_KEY, state.aimAuthor); } catch (e) {}
+                refreshAimMode();
+            });
+        }
+        var aimReload = document.getElementById('islandAimReloadBtn');
+        if (aimReload) {
+            aimReload.addEventListener('click', function() {
+                // シート一覧・本体のキャッシュを捨ててクラウドから取り直す
+                state.aimSheets = null;
+                state.aimSheetCache = {};
+                state.aimStatus = 'loading';
+                renderLegend();
+                loadAimSheetList(true).catch(function() { state.aimSheets = []; }).then(function() {
+                    renderAimSheetSelect();
+                    return refreshAimMode();
+                });
             });
         }
 

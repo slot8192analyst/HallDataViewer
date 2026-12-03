@@ -150,6 +150,7 @@ var MachineBadge = (function() {
      * opts      : { forcePrev: boolean, badgeDays: number }
      *              forcePrev … 仮想日などで強制的に前日基準にする
      *              badgeDays … 集計日数を一時的に上書き（狙い台の機種別日数用。未指定なら共通設定）
+     *              forceBase … 'prev'|'current' 基準を設定に関わらず強制（島図の狙いモード用。forcePrev より優先）
      *
      * 戻り値: { values: {key: 累積値}, windowFiles: [...] }
      *
@@ -178,7 +179,7 @@ var MachineBadge = (function() {
         if (baseIdx === -1) return { values: {}, windowFiles: [], missingFiles: [], excludedFiles: [] };
 
         var days = (opts.badgeDays > 0) ? opts.badgeDays : badgeDays;
-        var usePrev = opts.forcePrev || (badgeBase === 'prev');
+        var usePrev = opts.forceBase ? (opts.forceBase === 'prev') : (opts.forcePrev || (badgeBase === 'prev'));
         var startIdx = usePrev ? baseIdx + 1 : baseIdx;
 
         var windowFiles = [];
@@ -295,12 +296,12 @@ var MachineBadge = (function() {
         var forcePrev = !!opts.forcePrev;
 
         // --- 累積値を計算 ---
-        var cumResult = calcCumulativeValues(baseFile, dataCacheRef, col, { forcePrev: forcePrev, badgeDays: opts.badgeDays });
+        var cumResult = calcCumulativeValues(baseFile, dataCacheRef, col, { forcePrev: forcePrev, badgeDays: opts.badgeDays, forceBase: opts.forceBase });
         var cumValues = cumResult.values || {};
         var windowFiles = cumResult.windowFiles || [];
 
         // 実際に使われた基準モード（仮想日は前日基準固定）
-        var effectiveBase = (forcePrev || badgeBase === 'prev') ? 'prev' : 'current';
+        var effectiveBase = opts.forceBase ? opts.forceBase : ((forcePrev || badgeBase === 'prev') ? 'prev' : 'current');
 
         // 可視化用に窓情報を保持
         _lastWindowInfo = {

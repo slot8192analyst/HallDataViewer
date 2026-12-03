@@ -21,9 +21,17 @@
         <div class="island-mode-buttons">
             <button class="island-mode-btn active" data-mode="diff">差枚</button>
             <button class="island-mode-btn" data-mode="badge">🐙💀 バッジ</button>
+            <button class="island-mode-btn" data-mode="aim">🎯 狙い</button>
         </div>
     </div>
     <button class="island-badge-settings-btn" id="islandBadgeSettingsBtn" type="button" hidden>⚙️ バッジ設定</button>
+    <div class="island-aim-controls" id="islandAimControls" hidden>
+        <span class="control-label">シート:</span>
+        <select id="islandAimSheetSelect" class="island-aim-sheet-select" aria-label="狙い目シート">
+            <option value="">読み込み中...</option>
+        </select>
+        <button class="island-aim-reload-btn" id="islandAimReloadBtn" type="button" title="クラウドから再読み込み">🔄</button>
+    </div>
 </div>
 
 <!-- 凡例 -->
