@@ -616,7 +616,7 @@ function initColumnSelector() {
 /**
  * 指定日（またはカレントファイル）のバッジを計算してキャッシュに保存する。
  * filterAndRender は呼ばず、キャッシュだけを更新する。
- * 仮想日のときは最新実データ日を集計起点にして「前日基準（forcePrev）」で計算する。
+ * 仮想日のときは最新実データ日（=仮想日の前日）を含めて、そこから過去へ集計する。
  * 戻り値: 更新したキャッシュのキー（currentFile）
  */
 function recalcBadgeCache(fileOverride) {
@@ -652,7 +652,11 @@ function recalcBadgeCache(fileOverride) {
         targetFile,
         dataCache,
         MachineBadge.getTargetColumn(),
-        { baseFileOverride: baseFile, forcePrev: isVirtual } // 仮想日は前日基準を強制
+        // 仮想日: baseFile は最新実データ日（=仮想日の前日）なので、それを含めて数える。
+        //   forcePrev を付けると前日が窓から抜けてしまうため、forceBase:'current' で起点日を含める。
+        isVirtual
+            ? { baseFileOverride: baseFile, forceBase: 'current', displayBase: 'prev' }
+            : { baseFileOverride: baseFile }
     );
 
     // キャッシュに台番号をキーとして保存

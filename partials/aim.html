@@ -17,7 +17,7 @@
         ・<b>スマホ</b>: カード／チップを<b>長押し</b>するとドラッグ開始（軽く動かすと画面スクロール）<br>
         ・カードを<b>タップ</b> → 「1-50/51-100/101-200/201-/未配置へ」メニューで一発移動<br>
         ・💀チップを<b>タップ</b> → 「狙わない（グレーアウト）」をトグル<br>
-        ・「⚙️ 凹み設定」で凹み判定の条件と、<b>機種ごとの凹み日数（2〜7日）</b>を設定できます。座らない機種は「未配置」に置いてください
+        ・「⚙️ 凹み設定」で凹み判定の条件と、<b>標準の凹み日数・基準日の扱い（前日基準/当日基準）・機種ごとの凹み日数（1〜7日）</b>を設定できます。座らない機種は「未配置」に置いてください
     </p>
 
     <div class="aim-toolbar">
@@ -39,18 +39,18 @@
     </div>
 
     <!-- 凹み設定パネル（トグルで開閉）
-         ① 凹み判定（標準の集計期間など） ② 機種ごとの凹み日数
+         ① 凹み判定（標準の凹み日数・基準日の扱いなど） ② 機種ごとの凹み日数
          中身は js/aim.js の toggleSettingsPanel が開くたびに描画する。 -->
     <div class="aim-settings-panel" id="aimSettingsPanel">
         <section class="aim-settings-section">
             <h3 class="aim-settings-title">💀 凹み判定</h3>
-            <p class="aim-settings-note">基準日を含む直近N日間の累積差枚（またはG数）で凹み台を判定します。ここの集計期間は、下で個別に日数を指定していない機種に使われます。</p>
+            <p class="aim-settings-note">基準日から遡ってN日間の累積差枚（またはG数）で凹み台を判定します。ここで決めた「標準の凹み日数」と「基準日の扱い」はシートに保存され、島図の「狙い」モードでもこの日数で計算されます。下で個別に日数を指定していない機種には標準の日数が使われます。</p>
             <div id="aimBadgeSettings"></div>
         </section>
 
         <section class="aim-settings-section">
             <h3 class="aim-settings-title">📅 機種ごとの凹み日数</h3>
-            <p class="aim-settings-note">機種を日数の列へドラッグして振り分けます（スマホは機種をタップして日数を選択）。「標準」は上の集計期間に従います。</p>
+            <p class="aim-settings-note">機種を日数の列へドラッグして振り分けます（スマホは機種をタップして日数を選択）。「標準」は上の標準の凹み日数に従います。</p>
             <div class="aim-days-board" id="aimDaysBoard"></div>
         </section>
     </div>

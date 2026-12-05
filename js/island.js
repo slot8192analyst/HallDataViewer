@@ -20,10 +20,12 @@ var IslandMap = (function() {
         aimSheetCache: {},      // author → シート data
         aimTargets: {},         // 台番号(数字) → { machine, kubi, zone, cumVal }
         aimStatus: '',          // '' | 'loading' | 'error' | 'nosheet' | 'noaim'
-        aimToken: 0             // 非同期の取り違え防止
+        aimToken: 0,            // 非同期の取り違え防止
+        aimBase: 'prev'         // 狙いモードの計算基準: 'prev'=表示日の前日まで / 'current'=表示日を含む
     };
 
     var AIM_AUTHOR_KEY = 'islandAimSheetAuthor';
+    var AIM_BASE_KEY   = 'islandAimBase';
 
     // 狙いモードのゾーン配色（theme.css の --color-zone-* と同じ。明度計算のため16進で持つ）
     var AIM_ZONE_COLORS = {
@@ -236,7 +238,9 @@ var IslandMap = (function() {
             currentFile,
             dataCache,
             MachineBadge.getTargetColumn(),
-            virt ? { baseFileOverride: getVirtualBaseFile(), forcePrev: true } : {}
+            // 仮想日（メモ用の翌日）: 起点は最新実データ日=仮想日の前日。それを含めて数える。
+            //   forcePrev だと起点の前日分が窓から抜けて1日足りなくなるため、forceBase:'current' で起点を含める。
+            virt ? { baseFileOverride: getVirtualBaseFile(), forceBase: 'current', displayBase: 'prev' } : {}
         );
 
         badged.forEach(function(row) {
@@ -251,7 +255,9 @@ var IslandMap = (function() {
     // 狙いモード（狙い目シート）
     // 狙い台シート（クラウド）の条件（掲載機種・個別ゾーン・狙わない・機種別凹み日数）で
     // 表示中の日に狙う台を割り出し、島図上で目立たせる。
-    // 凹みは「表示日の前日まで」の実績で判定（仮想日は最新実データ日までの実績）。
+    // 凹みの計算基準は島図側で選ぶ（前日基準=表示日の前日まで / 当日基準=表示日を含む。既定は前日基準）。
+    // 凹み日数（標準・機種別）はシートに保存された値を使い、閲覧者のローカル設定には依存しない。
+    // 仮想日（データ無しのメモ日）は常に最新実データ日までの実績で判定。
     // ===================
 
     function aimAvailable() {
@@ -318,9 +324,12 @@ var IslandMap = (function() {
 
         var rows = Object.keys(state.unitDataMap).map(function(k) { return state.unitDataMap[k]; });
         var virt = isVirtual(currentFile);
-        // 通常日: 当日を含めず前日までで判定 / 仮想日: 最新実データ日までで判定
+        // 通常日: 選んだ基準（前日基準=表示日の前日まで / 当日基準=表示日を含む）で判定。
+        // 仮想日（データ無しのメモ日）: 当日データが無いので、常に最新実データ日（=前日）までで判定。
+        //   最新実データ日を窓に含める（forceBase:'current'）。'prev' にすると前日が抜けてしまう。
         var baseFile = virt ? getVirtualBaseFile() : currentFile;
-        var targets = AimSheet.computeTargets(sheet, rows, baseFile, { forceBase: virt ? 'current' : 'prev' });
+        var forceBase = virt ? 'current' : state.aimBase;
+        var targets = AimSheet.computeTargets(sheet, rows, baseFile, { forceBase: forceBase });
         if (token !== state.aimToken) return;
 
         state.aimTargets = targets;
@@ -347,6 +356,8 @@ var IslandMap = (function() {
         var ctrl = document.getElementById('islandAimControls');
         if (ctrl) ctrl.hidden = false;
         try { if (!state.aimAuthor) state.aimAuthor = localStorage.getItem(AIM_AUTHOR_KEY) || ''; } catch (e) {}
+        var baseSel = document.getElementById('islandAimBaseSelect');
+        if (baseSel) baseSel.value = state.aimBase;
         state.aimStatus = 'loading';
         renderLegend();
         renderIslandMap();
@@ -604,7 +615,9 @@ var IslandMap = (function() {
         if (state.aimStatus === 'noaim') {
             html += '<span class="legend-hint">この日はシートの条件に該当する台がありません</span>';
         } else {
-            html += '<span class="legend-hint">🎯 ' + n + '台／色は入場順ゾーン・💀は凹み順位／前日までの実績で判定</span>';
+            var baseText = isCurrentVirtual() ? '前日（最新実データ日）までの実績で判定'
+                : (state.aimBase === 'current' ? '当日を含む実績で判定' : '前日までの実績で判定');
+            html += '<span class="legend-hint">🎯 ' + n + '台／色は入場順ゾーン・💀は凹み順位／' + baseText + '</span>';
         }
         return html;
     }
@@ -1103,6 +1116,19 @@ var IslandMap = (function() {
             aimSel.addEventListener('change', function() {
                 state.aimAuthor = this.value;
                 try { localStorage.setItem(AIM_AUTHOR_KEY, state.aimAuthor); } catch (e) {}
+                refreshAimMode();
+            });
+        }
+        var aimBaseSel = document.getElementById('islandAimBaseSelect');
+        if (aimBaseSel) {
+            try {
+                var savedBase = localStorage.getItem(AIM_BASE_KEY);
+                if (savedBase === 'prev' || savedBase === 'current') state.aimBase = savedBase;
+            } catch (e) {}
+            aimBaseSel.value = state.aimBase;
+            aimBaseSel.addEventListener('change', function() {
+                state.aimBase = (this.value === 'current') ? 'current' : 'prev';
+                try { localStorage.setItem(AIM_BASE_KEY, state.aimBase); } catch (e) {}
                 refreshAimMode();
             });
         }

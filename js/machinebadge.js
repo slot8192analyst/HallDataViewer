@@ -282,7 +282,10 @@ var MachineBadge = (function() {
      * currentFile : 表示中ファイル名（仮想日のときは仮想ファイル名でも可。集計起点は baseFileOverride で渡す）
      * dataCacheRef: グローバル dataCache
      * targetCol   : '差枚' or 'G数'
-     * opts        : { baseFileOverride: 集計起点ファイル, forcePrev: 前日基準を強制, badgeDays: 集計日数の一時上書き }
+     * opts        : { baseFileOverride: 集計起点ファイル, forcePrev: 前日基準を強制, badgeDays: 集計日数の一時上書き,
+     *                  forceBase: 'prev'|'current' 基準を設定に関わらず強制, displayBase: 表示用の基準ラベルだけ上書き }
+     *               ※仮想日（メモ用の翌日）は baseFileOverride=最新実データ日 + forceBase:'current' で呼ぶこと。
+     *                 baseFileOverride が既に「前日」なので forcePrev を付けると前日分が抜ける。
      *
      * 戻り値: 各行に _machineBadge: { tako, kubi, cumVal, windowDays, baseMode } を付与したデータ
      */
@@ -300,8 +303,12 @@ var MachineBadge = (function() {
         var cumValues = cumResult.values || {};
         var windowFiles = cumResult.windowFiles || [];
 
-        // 実際に使われた基準モード（仮想日は前日基準固定）
-        var effectiveBase = opts.forceBase ? opts.forceBase : ((forcePrev || badgeBase === 'prev') ? 'prev' : 'current');
+        // 実際に使われた基準モード（表示用）。
+        //   displayBase … 仮想日（メモ用の翌日）は最新実データ日を「当日」として集計するが、
+        //                 ユーザーから見れば「前日基準」なので、表示用ラベルだけ上書きできる。
+        var effectiveBase = opts.displayBase
+            ? opts.displayBase
+            : (opts.forceBase ? opts.forceBase : ((forcePrev || badgeBase === 'prev') ? 'prev' : 'current'));
 
         // 可視化用に窓情報を保持
         _lastWindowInfo = {
@@ -459,11 +466,14 @@ var MachineBadge = (function() {
         }).join('');
     }
 
-    // opts.daysLabel: 集計期間行のラベル（狙い台では「標準の集計期間」＝機種別未設定の機種に使う日数）
+    // opts.daysLabel: 集計期間行のラベル / opts.hideDays, opts.hideBase: 集計期間・基準日の行を出さない
     function renderSettingsHtml(idPrefix, opts) {
         idPrefix = idPrefix || 'mb';
         opts = opts || {};
         var daysLabel = opts.daysLabel || '集計期間';
+        // hideDays / hideBase: 集計期間・基準日の行を出さない（狙い台シートのようにシート側で別管理する場合）
+        var hideDays = !!opts.hideDays;
+        var hideBase = !!opts.hideBase;
 
         // 集計期間セレクト（1〜15日）。iOS では select がネイティブホイールになる
         var daysOptions = '';
@@ -474,20 +484,20 @@ var MachineBadge = (function() {
 
         return '<div class="mb-settings">'
             // 集計期間（選択式 1〜15）
-            + '<div class="mb-settings-item">'
+            + (hideDays ? '' : '<div class="mb-settings-item">'
             + '<span>' + daysLabel + ':</span>'
             + '<select id="' + idPrefix + 'Days" class="mb-select">'
             + daysOptions
             + '</select>'
-            + '</div>'
+            + '</div>')
             // 基準日
-            + '<div class="mb-settings-item">'
+            + (hideBase ? '' : '<div class="mb-settings-item">'
             + '<span>基準日:</span>'
             + '<select id="' + idPrefix + 'Base" class="mb-select">'
             + '<option value="current"' + (badgeBase === 'current' ? ' selected' : '') + '>当日含む</option>'
             + '<option value="prev"'    + (badgeBase === 'prev'    ? ' selected' : '') + '>前日基準</option>'
             + '</select>'
-            + '</div>'
+            + '</div>')
             // 除外設定
             + '<div class="mb-settings-item mb-exclude-item">'
             + '<span>集計から除外:</span>'
