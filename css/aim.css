@@ -487,8 +487,10 @@ button.aim-btn { border: 1px solid var(--border-light); }
     flex: none;
 }
 .aim-btn-spinner.is-on,
-#aimCloudSaveBtn.is-saving .aim-btn-spinner { display: inline-block; }
-#aimCloudSaveBtn:disabled { opacity: 0.7; cursor: progress; }
+#aimCloudSaveBtn.is-saving .aim-btn-spinner,
+#aimExportImageBtn.is-busy .aim-btn-spinner { display: inline-block; }
+#aimCloudSaveBtn:disabled,
+#aimExportImageBtn:disabled { opacity: 0.7; cursor: progress; }
 @keyframes aim-spin { to { transform: rotate(360deg); } }
 
 /* 画面上部から降りてくる通知 */

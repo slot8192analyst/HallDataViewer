@@ -1372,57 +1372,109 @@ var AimSheet = (function() {
         return wrap;
     }
 
-    function exportImage() {
-        if (typeof html2canvas === 'undefined') { alert('画像ライブラリ(html2canvas)が読み込まれていません。'); return; }
-    
-        var holder = document.createElement('div');
-        // -99999px ではなく、画面内だが見えない位置に置く（html2canvasの描画範囲対策）
-        holder.style.position = 'fixed';
-        holder.style.left = '0';
-        holder.style.top = '0';
-        holder.style.opacity = '0';
-        holder.style.pointerEvents = 'none';
-        holder.style.zIndex = '-1';
-    
-        var listEl = buildExportListEl();
-        holder.appendChild(listEl);
-        document.body.appendChild(holder);
-    
-        // CSS変数を実値に解決してインラインへ焼き込む（html2canvasのvar()未解決対策）
-        inlineComputedColors(listEl);
-    
-        // 背景色を実値で取得（listEl自身から取る方が確実）
-        var bg = getComputedStyle(listEl).backgroundColor;
-        if (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') bg = '#1a1a2e';
-    
-        html2canvas(listEl, {
-            backgroundColor: bg,
-            scale: 2,
-            useCORS: true,
-            logging: false,
-            width: listEl.offsetWidth,
-            height: listEl.offsetHeight,
-            windowWidth: listEl.offsetWidth,
-            windowHeight: listEl.offsetHeight
-        })
-        .then(function(canvas) {
-            document.body.removeChild(holder);
-            var dateStr = dateKeyOfCurrent() || 'aim';
-            canvas.toBlob(function(blob) {
-                if (!blob) return;
-                var url = URL.createObjectURL(blob);
-                var a = document.createElement('a');
-                a.href = url; a.download = '狙い台_' + dateStr + (author ? '_' + author : '') + '.png';
-                document.body.appendChild(a); a.click(); document.body.removeChild(a);
-                setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-            }, 'image/png');
-        }).catch(function(err) {
-            if (holder.parentNode) document.body.removeChild(holder);
-            console.error('画像出力エラー:', err);
-            alert('画像の出力に失敗しました。');
+    // 1枚画像（PNG Blob）を生成して返す Promise。
+    function renderExportBlob() {
+        return new Promise(function(resolve, reject) {
+            if (typeof html2canvas === 'undefined') { reject(new Error('html2canvas 未読込')); return; }
+
+            var holder = document.createElement('div');
+            // -99999px ではなく、画面内だが見えない位置に置く（html2canvasの描画範囲対策）
+            holder.style.position = 'fixed';
+            holder.style.left = '0';
+            holder.style.top = '0';
+            holder.style.opacity = '0';
+            holder.style.pointerEvents = 'none';
+            holder.style.zIndex = '-1';
+
+            var listEl = buildExportListEl();
+            holder.appendChild(listEl);
+            document.body.appendChild(holder);
+
+            // CSS変数を実値に解決してインラインへ焼き込む（html2canvasのvar()未解決対策）
+            inlineComputedColors(listEl);
+
+            // 背景色を実値で取得（listEl自身から取る方が確実）
+            var bg = getComputedStyle(listEl).backgroundColor;
+            if (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') bg = '#1a1a2e';
+
+            var cleanup = function() { if (holder.parentNode) holder.parentNode.removeChild(holder); };
+
+            html2canvas(listEl, {
+                backgroundColor: bg,
+                scale: 2,
+                useCORS: true,
+                logging: false,
+                width: listEl.offsetWidth,
+                height: listEl.offsetHeight,
+                windowWidth: listEl.offsetWidth,
+                windowHeight: listEl.offsetHeight
+            })
+            .then(function(canvas) {
+                cleanup();
+                canvas.toBlob(function(blob) {
+                    if (blob) resolve(blob); else reject(new Error('画像の変換に失敗'));
+                }, 'image/png');
+            })
+            .catch(function(err) { cleanup(); reject(err); });
         });
     }
-    
+
+    // クリップボードが使えない環境（http・古いブラウザ等）用: 従来どおり PNG を保存する
+    function downloadBlob(blob) {
+        var dateStr = dateKeyOfCurrent() || 'aim';
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = '狙い台_' + dateStr + (author ? '_' + author : '') + '.png';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    }
+
+    // 1枚画像を生成してクリップボードへコピー（LINE等にそのまま貼り付け可能）。
+    // Safari はユーザー操作の直後でないとコピーできないため、ClipboardItem に Promise<Blob> を渡して
+    // 「クリック → 生成中 → コピー」を1つの操作として扱う。
+    function copyImage() {
+        var btn = document.getElementById('aimExportImageBtn');
+        if (btn && btn.disabled) return;   // 連打防止
+        if (btn) { btn.disabled = true; btn.classList.add('is-busy'); }
+        var done = function() { if (btn) { btn.disabled = false; btn.classList.remove('is-busy'); } };
+
+        var canCopy = !!(navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined');
+        var blobPromise = renderExportBlob();
+
+        if (!canCopy) {
+            blobPromise.then(function(blob) {
+                downloadBlob(blob);
+                toast('この環境ではコピーできないため、画像を保存しました');
+            }).catch(function(err) {
+                console.error('画像出力エラー:', err);
+                alert('画像の生成に失敗しました。');
+            }).then(done);
+            return;
+        }
+
+        var write;
+        try {
+            write = navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
+        } catch (e) {
+            // Promise を受け付けない実装: 生成を待ってから書き込む
+            write = blobPromise.then(function(blob) {
+                return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+            });
+        }
+        write.then(function() {
+            showSaveToast('画像をコピーしました！');
+        }).catch(function(err) {
+            console.error('画像コピーエラー:', err);
+            // 生成は成功しているがコピーが拒否された場合は、保存にフォールバック
+            blobPromise.then(function(blob) {
+                downloadBlob(blob);
+                toast('コピーできなかったため、画像を保存しました');
+            }).catch(function() {
+                alert('画像の生成に失敗しました。');
+            });
+        }).then(done);
+    }
+
     // .aim-export-list 配下の要素について、computed な色を実値でインライン化する。
     // html2canvas が var(--...) を解決できないケースの保険。
     function inlineComputedColors(root) {
@@ -1862,7 +1914,7 @@ var AimSheet = (function() {
         loadState();
 
         var bind = function(id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
-        bind('aimExportImageBtn', exportImage);
+        bind('aimExportImageBtn', copyImage);
         bind('aimResetBtn', resetPlacement);
         bind('aimSettingsToggle', toggleSettingsPanel);
         bind('aimCloudSaveBtn', cloudSave);
@@ -2009,7 +2061,7 @@ var AimSheet = (function() {
     function getZones() { return ZONES.map(function(z) { return { id: z.id, label: z.label }; }); }
 
     return {
-        setupEvents: setupEvents, render: render, open: open, close: close, exportImage: exportImage,
+        setupEvents: setupEvents, render: render, open: open, close: close, copyImage: copyImage,
         listCloudSheets: listCloudSheets, fetchCloudSheet: fetchCloudSheet,
         computeTargets: computeTargets, getZones: getZones
     };
