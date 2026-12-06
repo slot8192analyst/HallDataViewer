@@ -76,6 +76,8 @@ var AimSheet = (function() {
     }
 
     // 'YYYY-MM-DD' → 対応するファイル（存在しなければ null）
+    //   ・実データがある日 → その実ファイル
+    //   ・最新実データ日より後（未来日）→ 仮想ファイル（TARGETとして指定可能。データ無し）
     function inputDateToFile(val) {
         if (!val) return null;
         var key = val.replace(/-/g, '_'); // 2026_06_22
@@ -84,7 +86,25 @@ var AimSheet = (function() {
             var dk = (typeof getDateKeyFromFilename === 'function') ? getDateKeyFromFilename(files[i]) : null;
             if (dk === key) return files[i];
         }
+        if (files.length && typeof VIRTUAL_FILE_PREFIX !== 'undefined') {
+            var latestKey = (typeof getDateKeyFromFilename === 'function') ? getDateKeyFromFilename(files[0]) : null;
+            if (latestKey && key > latestKey) return VIRTUAL_FILE_PREFIX + key + '.csv';   // YYYY_MM_DD は文字列比較で日付順
+        }
         return null;
+    }
+
+    // TARGETが未来日（実データなし）か
+    function isFutureTarget(file) {
+        return !!file && typeof isVirtualFile === 'function' && isVirtualFile(file);
+    }
+
+    // TARGETに対応する「台一覧・集計の元になる実ファイル」。未来日は最新実データ日を使う。
+    function dataFileOf(file) {
+        if (isFutureTarget(file)) {
+            var files = aimSortedFiles();
+            return files.length ? files[0] : null;
+        }
+        return file;
     }
 
     function kubiMedal(kubi) {
@@ -346,7 +366,17 @@ var AimSheet = (function() {
     function resolveAimDateFile() {
         var files = aimSortedFiles();
         if (aimDateFile && files.indexOf(aimDateFile) !== -1) return aimDateFile;
-        aimDateFile = files.length ? files[0] : null;
+        if (aimDateFile && isFutureTarget(aimDateFile) && files.length) {
+            var key = virtualFileToDateKey(aimDateFile);
+            var latestKey = getDateKeyFromFilename(files[0]);
+            if (key && latestKey && key > latestKey) return aimDateFile;   // まだ未来日
+            // その日のデータが入った（未来日→実データ化）。実ファイルに切り替える
+            var real = inputDateToFile(String(key || '').replace(/_/g, '-'));
+            if (real && files.indexOf(real) !== -1) { aimDateFile = real; return aimDateFile; }
+        }
+        // 既定のTARGET = 最新実データ日の翌日（狙い台は「これから狙う日」を指定して使う想定）
+        var next = (typeof getVirtualNextFile === 'function') ? getVirtualNextFile() : null;
+        aimDateFile = next || (files.length ? files[0] : null);
         return aimDateFile;
     }
 
@@ -359,6 +389,7 @@ var AimSheet = (function() {
 
     function ensureDataLoaded(file) {
         var loaders = [];
+        file = dataFileOf(file);   // 未来日は最新実データ日の窓を読む
         if (!file) return Promise.resolve();
 
         var files = aimSortedFiles();
@@ -390,7 +421,7 @@ var AimSheet = (function() {
     // 基準日の機種一覧（設置台数つき）
     function currentMachineOptions() {
         return (typeof getMachineOptionsForDate === 'function')
-            ? getMachineOptionsForDate(currentFile)
+            ? getMachineOptionsForDate(dataFileOf(currentFile))
             : Object.keys(builtRaw).map(function(m) { return { value: m, count: builtRaw[m].length }; });
     }
 
@@ -428,11 +459,16 @@ var AimSheet = (function() {
 
         currentFile = resolveAimDateFile();
 
-        if (!currentFile || !dataCache || !dataCache[currentFile]) { built = {}; return; }
+        // 未来日TARGET: 当日データが無いので、台一覧は最新実データ日のものを流用し、
+        //   最新実データ日（=TARGETの前日）を含めて集計する（forceBase:'current'）。表示上は前日基準。
+        var future = isFutureTarget(currentFile);
+        var srcFile = dataFileOf(currentFile);
+        if (!srcFile || !dataCache || !dataCache[srcFile]) { built = {}; return; }
 
-        var rawData = dataCache[currentFile].map(function(r) { return Object.assign({}, r); });
+        var rawData = dataCache[srcFile].map(function(r) { return Object.assign({}, r); });
         if (typeof addMechanicalRateToData === 'function') rawData = addMechanicalRateToData(rawData);
-        var badged = assignBadgesPerMachine(rawData, currentFile, state.daysByMachine, state.stdDays, { forceBase: 'prev' });
+        var badged = assignBadgesPerMachine(rawData, srcFile, state.daysByMachine, state.stdDays,
+            future ? { forceBase: 'current', displayBase: 'prev' } : { forceBase: 'prev' });
 
         badged.forEach(function(row) {
             var mb = row['_machineBadge'];
@@ -595,6 +631,10 @@ var AimSheet = (function() {
         var dateLabel = currentFile && typeof formatDate === 'function' ? formatDate(currentFile) : (currentFile || '-');
         var days = state.stdDays;
         var base = '前日基準';
+        if (isFutureTarget(currentFile)) {
+            var lf = dataFileOf(currentFile);
+            base = '前日基準（' + (lf && typeof formatDateShort === 'function' ? formatDateShort(lf) : '最新') + 'までの実績）';
+        }
         var col  = (typeof MachineBadge !== 'undefined') ? MachineBadge.getTargetColumn() : '差枚';
         var meta = document.getElementById('aimMeta');
         var custom = Object.keys(state.daysByMachine).filter(function(m) { return builtRaw[m] !== undefined; }).length;
@@ -1286,7 +1326,7 @@ var AimSheet = (function() {
         })
         .then(function(canvas) {
             document.body.removeChild(holder);
-            var dateStr = currentFile ? currentFile.replace('data/', '').replace('.csv', '') : 'aim';
+            var dateStr = dateKeyOfCurrent() || 'aim';
             canvas.toBlob(function(blob) {
                 if (!blob) return;
                 var url = URL.createObjectURL(blob);
@@ -1689,13 +1729,14 @@ var AimSheet = (function() {
 
     // ========== 日付ナビ ==========
 
-    // date input の値（YYYY-MM-DD）を受けて基準日を移動。
-    // 存在しない日・未来日は「データが存在しません」と通知して最新日にする。
+    // date input の値（YYYY-MM-DD）を受けてTARGETを移動。
+    // 未来日（最新実データ日より後）もTARGETに指定できる（最新実データ日までの実績で凹みを算出）。
+    // 過去でデータが無い日は通知して既定のTARGET（最新日の翌日）に戻す。
     function gotoFile(inputVal) {
         var file = inputDateToFile(inputVal);
         if (!file) {
-            toast('その日のデータが存在しません。最新日を表示します。');
-            aimDateFile = aimSortedFiles()[0] || null;
+            toast('その日のデータが存在しません。最新日の翌日を表示します。');
+            aimDateFile = null;   // resolveAimDateFile が既定へ
         } else {
             aimDateFile = file;
         }
@@ -1709,9 +1750,9 @@ var AimSheet = (function() {
         var input = document.getElementById('aimDateSelect');
         if (input) {
             input.value = fileToInputDate(cur);
-            // 選べる範囲を実データの最古〜最新に制限（未来日は max で抑止）
+            // 選べる範囲: 実データの最古日以降（未来日もTARGETとして指定可能なので max は付けない）
+            input.removeAttribute('max');
             if (files.length) {
-                input.max = fileToInputDate(files[0]);                 // 最新
                 input.min = fileToInputDate(files[files.length - 1]);  // 最古
             }
         }
@@ -1721,6 +1762,10 @@ var AimSheet = (function() {
             var txt = '';
             if (cur && typeof getDayOfWeek === 'function' && typeof getDayOfWeekName === 'function') {
                 try { txt = '（' + getDayOfWeekName(getDayOfWeek(cur)) + '）'; } catch (e) {}
+            }
+            if (isFutureTarget(cur)) {
+                var lf = dataFileOf(cur);
+                txt += ' 未来日：' + (lf && typeof formatDateShort === 'function' ? formatDateShort(lf) : '最新') + 'までの実績で凹みを算出';
             }
             label.textContent = txt;
         }

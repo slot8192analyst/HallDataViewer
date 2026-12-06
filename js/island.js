@@ -367,6 +367,13 @@ var IslandMap = (function() {
                 return true;
             }
         }
+        // 島図の表示対象より先の未来日がTARGETのシート → 一番新しい日（最新実データ日の翌日=メモ日）に合わせる
+        //（どちらも最新実データ日までの実績で判定するので結果は同じ）
+        if (files.length && key > fileToDateKey(files[0])) {
+            if (state.currentDateIndex === 0) return false;
+            state.currentDateIndex = 0;
+            return true;
+        }
         return false;
     }
 
