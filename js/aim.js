@@ -126,6 +126,9 @@ var AimSheet = (function() {
     };
 
     var author = '';
+    var cloudSheets = null;        // クラウドのシート一覧 [{author, date_key}]（null=未取得）
+    var cloudListError = false;
+    var deletingSheets = {};       // 削除中のシート（作成者名 → true）
     var builtRaw = {};
     var built = {};
     var currentFile = null;
@@ -244,7 +247,8 @@ var AimSheet = (function() {
     function cloudSave() {
         if (!author) { alert('先に作成者名を入力してください。'); return; }
         var btn = document.getElementById('aimCloudSaveBtn');
-        if (btn) { btn.disabled = true; btn.textContent = '保存中...'; }
+        if (btn && btn.disabled) return;   // 連打防止
+        if (btn) { btn.disabled = true; btn.classList.add('is-saving'); }
 
         fetch(AIM_API_URL, {
             method: 'POST',
@@ -258,8 +262,9 @@ var AimSheet = (function() {
         .then(function(r) { return r.json(); })
         .then(function(res) {
             if (res && res.ok) {
-                toast('☁️ クラウドに保存しました（' + author + '）');
+                showSaveToast('保存しました！');
                 refreshCloudList();
+                notifySheetsChanged();
             } else {
                 alert('保存に失敗しました: ' + (res && res.error ? res.error : '不明なエラー'));
             }
@@ -268,15 +273,34 @@ var AimSheet = (function() {
             alert('保存に失敗しました（通信エラー）: ' + err);
         })
         .finally(function() {
-            if (btn) { btn.disabled = false; btn.textContent = '☁️ クラウド保存'; }
+            if (btn) { btn.disabled = false; btn.classList.remove('is-saving'); }
         });
+    }
+
+    // 画面上部に出る保存完了の通知（"保存しました！"）
+    function showSaveToast(msg) {
+        var old = document.querySelector('.aim-save-toast');
+        if (old) old.remove();
+        var el = document.createElement('div');
+        el.className = 'aim-save-toast';
+        el.setAttribute('role', 'status');
+        el.innerHTML = '<span class="aim-save-toast-icon" aria-hidden="true">✓</span>' + escapeHtml(msg);
+        document.body.appendChild(el);
+        requestAnimationFrame(function() { requestAnimationFrame(function() { el.classList.add('show'); }); });
+        setTimeout(function() {
+            el.classList.remove('show');
+            setTimeout(function() { el.remove(); }, 350);
+        }, 2000);
+    }
+
+    // 他タブ（島図）が持つシート一覧・本体のキャッシュを捨てさせる（保存・削除の直後に呼ぶ）
+    function notifySheetsChanged() {
+        try { window.dispatchEvent(new CustomEvent('aimSheetsChanged')); } catch (e) {}
     }
 
     function cloudLoad(targetAuthor) {
         if (!targetAuthor) return;
         if (!confirm(targetAuthor + ' さんのシートを読み込みます。\n現在の配置は上書きされます。よろしいですか?')) {
-            var sel = document.getElementById('aimCloudList');
-            if (sel) sel.value = '';
             return;
         }
 
@@ -298,27 +322,27 @@ var AimSheet = (function() {
         });
     }
 
-    function cloudDelete() {
-        var sel = document.getElementById('aimCloudList');
-        if (!sel || !sel.value) {
-            alert('削除するシートをセレクトから選んでください。');
+    // シートを削除（シート一覧の各行の🗑から呼ぶ）
+    function cloudDelete(targetAuthor) {
+        if (!targetAuthor || deletingSheets[targetAuthor]) return;
+        if (!confirm('「' + targetAuthor + '」のシートをクラウドから削除します。\nこの操作は取り消せません。よろしいですか?')) {
             return;
         }
-        var targetAuthor = sel.value;
-        if (!confirm('「' + targetAuthor + '」さんのシートをクラウドから削除します。\nこの操作は取り消せません。よろしいですか?')) {
-            return;
-        }
-        var btn = document.getElementById('aimCloudDeleteBtn');
-        if (btn) { btn.disabled = true; btn.textContent = '削除中...'; }
+        deletingSheets[targetAuthor] = true;
+        renderSheetMenu();
 
         fetch(AIM_API_URL + '?author=' + encodeURIComponent(targetAuthor), { method: 'DELETE' })
         .then(function(r) { return r.json(); })
         .then(function(res) {
             if (res && res.ok) {
-                toast('🗑️ ' + targetAuthor + ' さんのシートを削除しました');
-                sel.value = '';
-                refreshCloudList();
+                toast('🗑️ 「' + targetAuthor + '」を削除しました');
+                if (cloudSheets) {
+                    cloudSheets = cloudSheets.filter(function(s) { return s.author !== targetAuthor; });
+                }
                 delete reviewCloudCache[targetAuthor];
+                if (reviewSheetSel === targetAuthor) reviewSheetSel = '__current__';
+                refreshReviewSheetList();
+                notifySheetsChanged();
             } else {
                 alert('削除に失敗しました: ' + (res && res.error ? res.error : '不明なエラー'));
             }
@@ -327,25 +351,86 @@ var AimSheet = (function() {
             alert('削除に失敗しました（通信エラー）: ' + err);
         })
         .finally(function() {
-            if (btn) { btn.disabled = false; btn.textContent = '🗑️ 選択シートを削除'; }
+            delete deletingSheets[targetAuthor];
+            renderSheetMenu();
+            refreshCloudList();   // サーバーの実状態に合わせ直す
         });
     }
 
+    // ---- シート一覧メニュー（開く／🗑で削除） ----
+
     function refreshCloudList() {
-        var sel = document.getElementById('aimCloudList');
-        if (!sel) return;
-        fetch(AIM_API_URL)
+        return fetch(AIM_API_URL)
         .then(function(r) { return r.json(); })
         .then(function(res) {
-            var sheets = (res && res.sheets) ? res.sheets : [];
-            var opts = ['<option value="">他の人のシートを開く...</option>'];
-            sheets.forEach(function(s) {
-                var label = s.author + (s.date_key ? '（' + s.date_key.replace(/_/g, '/') + '）' : '');
-                opts.push('<option value="' + escapeAttr(s.author) + '">' + escapeHtml(label) + '</option>');
-            });
-            sel.innerHTML = opts.join('');
+            cloudSheets = (res && res.sheets) ? res.sheets : [];
+            cloudListError = false;
+            renderSheetMenu();
         })
-        .catch(function() { });
+        .catch(function() {
+            cloudListError = true;
+            renderSheetMenu();
+        });
+    }
+
+    function renderSheetMenu() {
+        var panel = document.getElementById('aimSheetMenuPanel');
+        if (!panel) return;
+        if (cloudSheets === null && !cloudListError) {
+            panel.innerHTML = '<div class="aim-sheet-empty">読み込み中...</div>';
+            return;
+        }
+        if (cloudListError && !cloudSheets) {
+            panel.innerHTML = '<div class="aim-sheet-empty">シート一覧を読み込めませんでした</div>';
+            return;
+        }
+        if (!cloudSheets.length) {
+            panel.innerHTML = '<div class="aim-sheet-empty">保存済みのシートはありません</div>';
+            return;
+        }
+        panel.innerHTML = cloudSheets.map(function(s) {
+            var busy = !!deletingSheets[s.author];
+            var date = s.date_key ? String(s.date_key).replace(/^\d{4}_/, '').replace(/_/g, '/') : '';
+            return '<div class="aim-sheet-item' + (busy ? ' is-busy' : '') + '">'
+                + '<button type="button" class="aim-sheet-open" data-author="' + escapeAttr(s.author) + '"' + (busy ? ' disabled' : '') + '>'
+                +   '<span class="aim-sheet-name">' + escapeHtml(s.author) + '</span>'
+                +   (date ? '<span class="aim-sheet-date">' + escapeHtml(date) + '</span>' : '')
+                + '</button>'
+                + '<button type="button" class="aim-sheet-del" data-author="' + escapeAttr(s.author) + '"'
+                +   ' title="このシートを削除" aria-label="' + escapeAttr(s.author) + ' を削除"' + (busy ? ' disabled' : '') + '>'
+                +   (busy ? '<span class="aim-btn-spinner is-on" aria-hidden="true"></span>' : '🗑️')
+                + '</button>'
+                + '</div>';
+        }).join('');
+    }
+
+    function isSheetMenuOpen() {
+        var panel = document.getElementById('aimSheetMenuPanel');
+        return !!(panel && !panel.hidden);
+    }
+
+    function openSheetMenu() {
+        var panel = document.getElementById('aimSheetMenuPanel');
+        var btn = document.getElementById('aimSheetMenuBtn');
+        if (!panel || !btn) return;
+        renderSheetMenu();
+        panel.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+        // 画面の右端からはみ出す場合は右揃えにする
+        panel.classList.remove('align-right');
+        if (panel.getBoundingClientRect().right > window.innerWidth - 8) panel.classList.add('align-right');
+        refreshCloudList();   // 開くたびに最新化
+    }
+
+    function closeSheetMenu() {
+        var panel = document.getElementById('aimSheetMenuPanel');
+        var btn = document.getElementById('aimSheetMenuBtn');
+        if (panel) panel.hidden = true;
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
+    function toggleSheetMenu() {
+        if (isSheetMenuOpen()) closeSheetMenu(); else openSheetMenu();
     }
 
     function toast(msg) {
@@ -631,10 +716,6 @@ var AimSheet = (function() {
         var dateLabel = currentFile && typeof formatDate === 'function' ? formatDate(currentFile) : (currentFile || '-');
         var days = state.stdDays;
         var base = '前日基準';
-        if (isFutureTarget(currentFile)) {
-            var lf = dataFileOf(currentFile);
-            base = '前日基準（' + (lf && typeof formatDateShort === 'function' ? formatDateShort(lf) : '最新') + 'までの実績）';
-        }
         var col  = (typeof MachineBadge !== 'undefined') ? MachineBadge.getTargetColumn() : '差枚';
         var meta = document.getElementById('aimMeta');
         var custom = Object.keys(state.daysByMachine).filter(function(m) { return builtRaw[m] !== undefined; }).length;
@@ -1763,10 +1844,6 @@ var AimSheet = (function() {
             if (cur && typeof getDayOfWeek === 'function' && typeof getDayOfWeekName === 'function') {
                 try { txt = '（' + getDayOfWeekName(getDayOfWeek(cur)) + '）'; } catch (e) {}
             }
-            if (isFutureTarget(cur)) {
-                var lf = dataFileOf(cur);
-                txt += ' 未来日：' + (lf && typeof formatDateShort === 'function' ? formatDateShort(lf) : '最新') + 'までの実績で凹みを算出';
-            }
             label.textContent = txt;
         }
     }
@@ -1789,7 +1866,21 @@ var AimSheet = (function() {
         bind('aimResetBtn', resetPlacement);
         bind('aimSettingsToggle', toggleSettingsPanel);
         bind('aimCloudSaveBtn', cloudSave);
-        bind('aimCloudDeleteBtn', cloudDelete);
+        bind('aimSheetMenuBtn', toggleSheetMenu);
+
+        // シート一覧: 行をタップで開く／🗑で削除。外側タップ・Escで閉じる
+        var sheetPanel = document.getElementById('aimSheetMenuPanel');
+        if (sheetPanel) {
+            sheetPanel.addEventListener('click', function(e) {
+                var del = e.target.closest('.aim-sheet-del');
+                if (del) { e.stopPropagation(); cloudDelete(del.dataset.author); return; }
+                var open = e.target.closest('.aim-sheet-open');
+                if (open) { closeSheetMenu(); cloudLoad(open.dataset.author); }
+            });
+        }
+        document.addEventListener('click', function(e) {
+            if (isSheetMenuOpen() && !e.target.closest('#aimSheetMenu')) closeSheetMenu();
+        });
 
         document.querySelectorAll('.aim-tab').forEach(function(btn) {
             btn.addEventListener('click', function() { switchTab(this.dataset.aimTab); });
@@ -1829,14 +1920,9 @@ var AimSheet = (function() {
             });
         }
 
-        var cloudList = document.getElementById('aimCloudList');
-        if (cloudList) {
-            cloudList.addEventListener('change', function() {
-                if (this.value) cloudLoad(this.value);
-            });
-        }
-
-        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeCardMenu(); });
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') { closeCardMenu(); closeSheetMenu(); }
+        });
     }
 
     // ========== ヘルパ ==========

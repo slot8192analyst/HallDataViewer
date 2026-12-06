@@ -474,6 +474,114 @@ button.aim-btn { border: 1px solid var(--border-light); }
 .aim-author-input { width: 110px; }
 .aim-cloud-list { max-width: 200px; }
 
+/* ============ 保存ボタン（保存中スピナー） / 保存完了トースト / シート一覧メニュー ============ */
+
+.aim-btn-spinner {
+    display: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: aim-spin 0.7s linear infinite;
+    flex: none;
+}
+.aim-btn-spinner.is-on,
+#aimCloudSaveBtn.is-saving .aim-btn-spinner { display: inline-block; }
+#aimCloudSaveBtn:disabled { opacity: 0.7; cursor: progress; }
+@keyframes aim-spin { to { transform: rotate(360deg); } }
+
+/* 画面上部から降りてくる通知 */
+.aim-save-toast {
+    position: fixed;
+    top: var(--space-4);
+    left: 50%;
+    transform: translateX(-50%) translateY(-120%);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-6);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border: 1px solid var(--color-success);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+    font-size: var(--font-size-md);
+    z-index: var(--z-toast);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+}
+.aim-save-toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+.aim-save-toast-icon { color: var(--color-success); font-weight: bold; }
+
+/* シート一覧（トグルで開く。各行: 開く / 🗑で削除） */
+.aim-sheet-menu { position: relative; display: inline-block; }
+.aim-sheet-menu-btn {
+    background: var(--bg-base);
+    color: var(--text-primary);
+}
+.aim-sheet-menu-caret { font-size: var(--font-size-xs); color: var(--text-muted); }
+.aim-sheet-menu-panel {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 50;
+    min-width: 260px;
+    max-width: min(360px, calc(100vw - 16px));
+    max-height: 50vh;
+    overflow-y: auto;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+    padding: var(--space-1);
+}
+.aim-sheet-menu-panel[hidden] { display: none; }
+.aim-sheet-menu-panel.align-right { left: auto; right: 0; }
+.aim-sheet-item {
+    display: flex;
+    align-items: stretch;
+    border-radius: var(--radius-sm);
+}
+.aim-sheet-item:hover { background: var(--bg-card); }
+.aim-sheet-item.is-busy { opacity: 0.6; }
+.aim-sheet-open {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 0 var(--space-3);
+    background: none;
+    border: 0;
+    color: var(--text-primary);
+    font-size: var(--font-size-md);
+    text-align: left;
+    cursor: pointer;
+}
+.aim-sheet-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aim-sheet-date { flex: none; font-size: var(--font-size-xs); color: var(--text-muted); }
+.aim-sheet-del {
+    flex: none;
+    width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    font-size: var(--font-size-md);
+    cursor: pointer;
+}
+.aim-sheet-del:hover:not(:disabled) { background: color-mix(in srgb, var(--color-danger) 18%, transparent); color: var(--color-danger); }
+.aim-sheet-del:disabled, .aim-sheet-open:disabled { cursor: progress; }
+.aim-sheet-empty { padding: var(--space-3); color: var(--text-muted); font-size: var(--font-size-sm); }
+
 /* ============ 7. 振り返りビュー ============ */
 
 .aim-review-controls {

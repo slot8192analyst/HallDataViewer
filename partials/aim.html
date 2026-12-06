@@ -11,14 +11,6 @@
 <!-- ============================================ -->
 <div class="aim-view aim-create-view" id="aimCreateView">
 
-    <p class="aim-hint">
-        💀 凹み台を朝の入場順（抽選番号）の「1-50 / 51-100 / 101-200 / 201-」に振り分けます。TARGET日の<b>前日まで</b>の直近N日累積で凹み台を判定します（集計期間の除外はしません）。TARGETは<b>未来日も指定可能</b>で、その場合は最新の実データ日までの実績で算出します。<br>
-        ・<b>PC</b>: カード／💀チップをドラッグ。カードをクリックで行き先メニューも出ます<br>
-        ・<b>スマホ</b>: カード／チップを<b>長押し</b>するとドラッグ開始（軽く動かすと画面スクロール）<br>
-        ・カードを<b>タップ</b> → 「1-50/51-100/101-200/201-/未配置へ」メニューで一発移動<br>
-        ・💀チップを<b>タップ</b> → 「狙わない（グレーアウト）」をトグル<br>
-        ・「⚙️ 凹み設定」で凹み判定の条件と、<b>標準の凹み日数・機種ごとの凹み日数（1〜7日）</b>を設定できます。座らない機種は「未配置」に置いてください
-    </p>
 
     <div class="aim-toolbar">
         <div class="aim-date-picker">
@@ -27,11 +19,12 @@
             <span class="aim-date-day" id="aimCurrentDateLabel"></span>
         </div>
         <input type="text" id="aimAuthorInput" class="aim-author-input aim-btn" placeholder="作成者名" maxlength="20">
-        <button class="aim-btn btn-apply" id="aimCloudSaveBtn">☁️ クラウド保存</button>
-        <select id="aimCloudList" class="aim-cloud-list aim-btn">
-            <option value="">他の人のシートを開く...</option>
-        </select>
-        <button class="aim-btn btn-reset" id="aimCloudDeleteBtn">🗑️ 選択シートを削除</button>
+        <button class="aim-btn btn-apply" id="aimCloudSaveBtn" type="button"><span class="aim-btn-spinner" aria-hidden="true"></span><span class="aim-btn-label">保存</span></button>
+        <!-- シート一覧（開く／行ごとに🗑で削除）。中身は js/aim.js の renderSheetMenu が描画 -->
+        <div class="aim-sheet-menu" id="aimSheetMenu">
+            <button type="button" class="aim-btn aim-sheet-menu-btn" id="aimSheetMenuBtn" aria-haspopup="true" aria-expanded="false">📂 シートを開く <span class="aim-sheet-menu-caret" aria-hidden="true">▾</span></button>
+            <div class="aim-sheet-menu-panel" id="aimSheetMenuPanel" hidden></div>
+        </div>
         <button class="aim-btn btn-apply" id="aimExportImageBtn">🖼️ 1枚画像を出力</button>
         <button class="aim-btn btn-small" id="aimSettingsToggle" aria-expanded="false" aria-controls="aimSettingsPanel">⚙️ 凹み設定</button>
         <button class="aim-btn btn-reset" id="aimResetBtn">↺ 初期配置</button>

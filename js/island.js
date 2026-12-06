@@ -1145,6 +1145,12 @@ var IslandMap = (function() {
             });
         }
 
+        // 狙い台タブでシートを保存・削除したら、島図側のシート一覧/本体キャッシュを捨てる
+        window.addEventListener('aimSheetsChanged', function() {
+            state.aimSheets = null;
+            state.aimSheetCache = {};
+        });
+
         var aimSel = document.getElementById('islandAimSheetSelect');
         if (aimSel) {
             aimSel.addEventListener('change', function() {
