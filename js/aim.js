@@ -16,15 +16,16 @@
 //   daysByMachine[機種名]   … 機種ごとの凹み判定日数（1〜7）。キー無し=「標準」（stdDays）。
 //                            設定パネル（凹み設定）内の「機種ごとの凹み日数」ボードで割り振る。
 //   stdDays                … 「標準」列の凹み日数（1〜7）。シートに保存する＝閲覧者のローカル設定に左右されない。
-//   baseMode               … 作成タブの基準日の扱い。'current'=基準日を含む / 'prev'=基準日の前日から遡る。
-//                            島図（ヒートマップ）の狙いモードは表示日に対する前日/当日を島図側で選ぶ。
+//   （基準日の扱いは廃止）狙い台シートは常に「TARGET日の前日から遡る」前日基準で集計する。
+//                            集計期間の除外（イベント日/末尾0・5）も行わず、連続した日をそのまま集計する。
+//                            旧シートの baseMode は読み込み時に無視する。
 //   同一機種で同一kubiの台は存在しない前提（kubiキーは衝突しない）。
 //
 //   loadState() はページ初期化時（setupEvents）に一度だけ。render() では呼ばない。
 //   旧データ（schemaVersion 無し）はローカル state を一度だけ白紙化する。
 //     クラウド保存済みシートは cloudLoad で復元可能。
 //
-// 基準日はバッジ計算の基準日。基準日を変えるとその日でバッジ再計算し、
+// TARGET（狙う日）はバッジ計算の基準日。TARGETを変えるとその前日までの実績でバッジ再計算し、
 //   各台を機種ルール(placement)＋個別上書き(perUnit)に従って再割り当てする。
 // PC: HTML5 Drag&Drop / スマホ: 長押しドラッグ＋タップメニュー。
 // 保存: localStorage（自動）＋ Cloudflare D1（作成者ごと upsert）。
@@ -101,7 +102,6 @@ var AimSheet = (function() {
         order: {},
         daysByMachine: {},
         stdDays: 7,
-        baseMode: 'current',
         schemaVersion: SCHEMA_VERSION
     };
 
@@ -132,7 +132,6 @@ var AimSheet = (function() {
             order: state.order,
             daysByMachine: state.daysByMachine,
             stdDays: state.stdDays,
-            baseMode: state.baseMode,
             schemaVersion: SCHEMA_VERSION
         };
     }
@@ -143,9 +142,6 @@ var AimSheet = (function() {
         var d = (typeof MachineBadge !== 'undefined') ? MachineBadge.getBadgeDays() : 7;
         return sanitizeStdDays(d, 7);
     }
-    function legacyBaseMode() {
-        return (typeof MachineBadge !== 'undefined' && MachineBadge.getBadgeBase() === 'prev') ? 'prev' : 'current';
-    }
     // 標準日数の正規化（1〜7以外は fallback。ローカル設定が8日以上の場合は7日に丸める）
     function sanitizeStdDays(v, fallback) {
         var d = parseInt(v, 10);
@@ -153,9 +149,6 @@ var AimSheet = (function() {
         if (d < DENT_DAYS[0]) return DENT_DAYS[0];
         if (d > MAX_DENT_DAYS) return MAX_DENT_DAYS;
         return d;
-    }
-    function sanitizeBaseMode(v, fallback) {
-        return (v === 'prev' || v === 'current') ? v : fallback;
     }
 
     // 機種別日数マップの正規化（1〜7以外は捨てる）。クラウド/ローカルの不正値対策。
@@ -176,7 +169,6 @@ var AimSheet = (function() {
         state.order          = p.order          || {};
         state.daysByMachine  = sanitizeDaysMap(p.daysByMachine);   // 旧シートは無し=全機種「標準」
         state.stdDays        = sanitizeStdDays(p.stdDays, legacyStdDays());
-        state.baseMode       = sanitizeBaseMode(p.baseMode, legacyBaseMode());
         state.schemaVersion  = SCHEMA_VERSION;   // 取り込んだら最新版として扱う
     }
 
@@ -184,9 +176,8 @@ var AimSheet = (function() {
         state.placement = {}; state.perUnit = {}; state.excluded = {};
         state.order = {};
         state.daysByMachine = {};
-        // 標準日数・基準日の扱いは白紙化しても現在値を保つ（ローカルに未設定ならローカル設定を初期値にする）
+        // 標準日数は白紙化しても現在値を保つ（ローカルに未設定ならローカル設定を初期値にする）
         state.stdDays = sanitizeStdDays(state.stdDays, legacyStdDays());
-        state.baseMode = sanitizeBaseMode(state.baseMode, legacyBaseMode());
         state.schemaVersion = SCHEMA_VERSION;
     }
 
@@ -194,7 +185,6 @@ var AimSheet = (function() {
 
     function loadState() {
         state.stdDays = legacyStdDays();
-        state.baseMode = legacyBaseMode();
         try {
             var raw = localStorage.getItem(STORAGE_KEY);
             if (raw) {
@@ -407,7 +397,9 @@ var AimSheet = (function() {
     // ========== 作成: データ構築 ==========
 
     // 機種ごとの凹み日数（daysMap[機種名]、無ければ stdDays=シートの標準日数）でバッジを付与する。
-    // 閲覧者のローカル設定（集計期間・基準日）には依存しない。基準は extraOpts.forceBase で必ず明示する。
+    // 閲覧者のローカル設定（集計期間・基準日・除外）には依存しない。
+    // 狙い台シートは常に前日基準（forceBase:'prev'）・除外なし（noExclude）で集計する。
+    // 仮想日（メモ日）だけは起点が既に前日なので呼び出し側が forceBase:'current' を明示する。
     // assignBadges は機種内ランキングなので、日数が同じ機種ごとにまとめて計算して結合する。
     // 標準日数のグループを最後に計算し、MachineBadge の「集計に使った日」表示が標準日数の窓になるようにする。
     function assignBadgesPerMachine(rawData, file, daysMap, stdDays, extraOpts) {
@@ -425,7 +417,7 @@ var AimSheet = (function() {
         });
         var out = [];
         keys.forEach(function(d) {
-            out = out.concat(MachineBadge.assignBadges(groups[d], file, dataCache, col, Object.assign({ badgeDays: d }, extraOpts || {})));
+            out = out.concat(MachineBadge.assignBadges(groups[d], file, dataCache, col, Object.assign({ badgeDays: d, forceBase: 'prev', noExclude: true }, extraOpts || {}, { noExclude: true })));
         });
         return out;
     }
@@ -440,7 +432,7 @@ var AimSheet = (function() {
 
         var rawData = dataCache[currentFile].map(function(r) { return Object.assign({}, r); });
         if (typeof addMechanicalRateToData === 'function') rawData = addMechanicalRateToData(rawData);
-        var badged = assignBadgesPerMachine(rawData, currentFile, state.daysByMachine, state.stdDays, { forceBase: state.baseMode });
+        var badged = assignBadgesPerMachine(rawData, currentFile, state.daysByMachine, state.stdDays, { forceBase: 'prev' });
 
         badged.forEach(function(row) {
             var mb = row['_machineBadge'];
@@ -602,11 +594,11 @@ var AimSheet = (function() {
     function updateMeta() {
         var dateLabel = currentFile && typeof formatDate === 'function' ? formatDate(currentFile) : (currentFile || '-');
         var days = state.stdDays;
-        var base = state.baseMode === 'prev' ? '前日基準' : '当日含む';
+        var base = '前日基準';
         var col  = (typeof MachineBadge !== 'undefined') ? MachineBadge.getTargetColumn() : '差枚';
         var meta = document.getElementById('aimMeta');
         var custom = Object.keys(state.daysByMachine).filter(function(m) { return builtRaw[m] !== undefined; }).length;
-        if (meta) meta.textContent = dateLabel + ' / 凹み判定: ' + days + '日累積' + (custom ? '（機種別' + custom + '機種）' : '') + '・' + base + '・' + col;
+        if (meta) meta.textContent = 'TARGET ' + dateLabel + ' / 凹み判定: ' + days + '日累積' + (custom ? '（機種別' + custom + '機種）' : '') + '・' + base + '・' + col;
     }
 
     // ========== 設定パネル（凹み設定 + 機種ごとの凹み日数） ==========
@@ -623,8 +615,8 @@ var AimSheet = (function() {
 
     // 凹み判定設定フォームを描画してイベントを張る。
     // 日別タブなど他所で設定が変わっていても最新値が出るよう、パネルを開くたびに描画し直す。
-    //   ・標準の凹み日数 / 基準日の扱い … シート（state / クラウド保存）の設定。閲覧者のローカル設定は使わない。
-    //   ・基準列・除外・補完・表示順位 … 従来どおり MachineBadge 共通のローカル設定。
+    //   ・標準の凹み日数 … シート（state / クラウド保存）の設定。閲覧者のローカル設定は使わない。
+    //   ・基準日の扱い（常に前日基準）・集計除外・表示順位 … 狙い台シートでは設定項目なし。
     function sheetCalcSettingsHtml() {
         var daysOpts = DENT_DAYS.map(function(d) {
             return '<option value="' + d + '"' + (d === state.stdDays ? ' selected' : '') + '>' + d + '日</option>';
@@ -634,40 +626,28 @@ var AimSheet = (function() {
             +   '<span>標準の凹み日数:</span>'
             +   '<select id="aimStdDays" class="mb-select">' + daysOpts + '</select>'
             + '</div>'
-            + '<div class="mb-settings-item">'
-            +   '<span>基準日の扱い:</span>'
-            +   '<select id="aimBaseMode" class="mb-select">'
-            +     '<option value="current"' + (state.baseMode === 'current' ? ' selected' : '') + '>基準日を含む（当日基準）</option>'
-            +     '<option value="prev"'    + (state.baseMode === 'prev'    ? ' selected' : '') + '>基準日の前日から（前日基準）</option>'
-            +   '</select>'
-            + '</div>'
             + '</div>';
     }
 
     function renderBadgeSettings() {
         var mount = document.getElementById('aimBadgeSettings');
         if (!mount || typeof MachineBadge === 'undefined') return;
+        // 集計期間・基準日・除外・除外時の集計・表示順位は狙い台シートでは使わない
+        //（常にTARGETの前日から遡る連続日数で集計）。標準の凹み日数と集計内訳だけ出す。
         mount.innerHTML = sheetCalcSettingsHtml()
-            + MachineBadge.renderSettingsHtml('aimMb', { hideDays: true, hideBase: true });
+            + MachineBadge.renderSettingsHtml('aimMb', {
+                hideDays: true, hideBase: true, hideExclude: true, hideFill: true, hideRank: true
+            });
 
-        var onSheetCalcChange = function() {
-            var dEl = document.getElementById('aimStdDays');
-            var bEl = document.getElementById('aimBaseMode');
-            if (dEl) state.stdDays = sanitizeStdDays(dEl.value, state.stdDays);
-            if (bEl) state.baseMode = sanitizeBaseMode(bEl.value, state.baseMode);
-            saveState();
-            recompute();
-            if (MachineBadge.renderWindowInfo) MachineBadge.renderWindowInfo('aimMb');
-        };
         var dSel = document.getElementById('aimStdDays');
-        var bSel = document.getElementById('aimBaseMode');
-        if (dSel) dSel.addEventListener('change', onSheetCalcChange);
-        if (bSel) bSel.addEventListener('change', onSheetCalcChange);
-
-        MachineBadge.setupSettingsEvents('aimMb', function() {
-            // 設定変更 → 再ビルド＆再描画（必要なら追加月のデータもロード）
-            render();
-        });
+        if (dSel) {
+            dSel.addEventListener('change', function() {
+                state.stdDays = sanitizeStdDays(dSel.value, state.stdDays);
+                saveState();
+                recompute();
+                if (MachineBadge.renderWindowInfo) MachineBadge.renderWindowInfo('aimMb');
+            });
+        }
         MachineBadge.renderWindowInfo('aimMb');
     }
 
@@ -1196,7 +1176,7 @@ var AimSheet = (function() {
         
         // 凹み判定の条件（updateMeta と同じ取得ロジック）
         var days = state.stdDays;
-        var base = state.baseMode === 'prev' ? '前日基準' : '当日含む';
+        var base = '前日基準';
         var col  = (typeof MachineBadge !== 'undefined') ? MachineBadge.getTargetColumn() : '差枚';
         
         var hasCustomDays = Object.keys(state.daysByMachine).some(function(m) {
@@ -1224,7 +1204,7 @@ var AimSheet = (function() {
         head.className = 'aim-export-head';
         head.innerHTML =
               '<div class="aim-export-title">🎯 狙い台シート</div>'
-            + '<div class="aim-export-sub">' + escapeHtml(dateLabel) + escapeHtml(authorLabel) + '</div>'
+            + '<div class="aim-export-sub">TARGET ' + escapeHtml(dateLabel) + escapeHtml(authorLabel) + '</div>'
             + '<div class="aim-export-meta">'
             +   '凹み判定: ' + escapeHtml(String(days)) + '日累積' + (hasCustomDays ? '（一部機種は個別の日数）' : '') + '・' + escapeHtml(base) + '・' + escapeHtml(col)
             +   (windowText ? '<br>集計期間: ' + escapeHtml(windowText) : '')
@@ -1346,7 +1326,7 @@ var AimSheet = (function() {
         var rawData = dataCache[reviewFile].map(function(r) { return Object.assign({}, r); });
         if (typeof addMechanicalRateToData === 'function') rawData = addMechanicalRateToData(rawData);
         // 答え合わせ日の「前日まで」の実績で判定（シートの日数。閲覧者のローカル設定は使わない）
-        var badged = assignBadgesPerMachine(rawData, reviewFile, reviewState.daysByMachine, reviewState.stdDays, { forceBase: 'prev' });
+        var badged = assignBadgesPerMachine(rawData, reviewFile, reviewState.daysByMachine, reviewState.stdDays, { forceBase: 'prev', noExclude: true });
 
         badged.forEach(function(row) {
             var mb = row['_machineBadge'];
@@ -1854,8 +1834,9 @@ var AimSheet = (function() {
      *   sheetData : クラウドのシート data
      *   rows      : 対象日の台レコード配列（機種名・台番号を含む）
      *   file      : 凹み集計の起点ファイル
-     *   extraOpts : MachineBadge.assignBadges への追加オプション。forceBase('prev'|'current') は必ず渡すこと
-     *               （渡さないと閲覧者のローカル設定の基準日に従ってしまう）
+     *   extraOpts : MachineBadge.assignBadges への追加オプション。既定は forceBase:'prev'（前日基準）。
+     *               仮想日（メモ日）は起点が既に前日なので forceBase:'current' を渡す。
+     *               除外設定は常に無効（noExclude）で、閲覧者のローカル設定には依存しない
      * 戻り値: { 台番号(数字文字列): { machine, kubi, zone, cumVal } }
      */
     function computeTargets(sheetData, rows, file, extraOpts) {

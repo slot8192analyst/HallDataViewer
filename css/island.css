@@ -621,7 +621,6 @@
     max-width: 220px;
     min-width: 0;
 }
-.island-aim-base-select { max-width: 130px; }
 .island-aim-reload-btn {
     padding: 8px 10px;
     background: var(--bg-input);

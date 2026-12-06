@@ -20,12 +20,10 @@ var IslandMap = (function() {
         aimSheetCache: {},      // author → シート data
         aimTargets: {},         // 台番号(数字) → { machine, kubi, zone, cumVal }
         aimStatus: '',          // '' | 'loading' | 'error' | 'nosheet' | 'noaim'
-        aimToken: 0,            // 非同期の取り違え防止
-        aimBase: 'prev'         // 狙いモードの計算基準: 'prev'=表示日の前日まで / 'current'=表示日を含む
+        aimToken: 0             // 非同期の取り違え防止
     };
 
     var AIM_AUTHOR_KEY = 'islandAimSheetAuthor';
-    var AIM_BASE_KEY   = 'islandAimBase';
 
     // 狙いモードのゾーン配色（theme.css の --color-zone-* と同じ。明度計算のため16進で持つ）
     var AIM_ZONE_COLORS = {
@@ -255,9 +253,10 @@ var IslandMap = (function() {
     // 狙いモード（狙い目シート）
     // 狙い台シート（クラウド）の条件（掲載機種・個別ゾーン・狙わない・機種別凹み日数）で
     // 表示中の日に狙う台を割り出し、島図上で目立たせる。
-    // 凹みの計算基準は島図側で選ぶ（前日基準=表示日の前日まで / 当日基準=表示日を含む。既定は前日基準）。
+    // 凹みの計算は常に前日基準（表示日=TARGETの前日までの実績。イベント日などの除外もしない）。
     // 凹み日数（標準・機種別）はシートに保存された値を使い、閲覧者のローカル設定には依存しない。
-    // 仮想日（データ無しのメモ日）は常に最新実データ日までの実績で判定。
+    // 仮想日（データ無しのメモ日）は常に最新実データ日（=前日）までの実績で判定。
+    // シートを選ぶと、そのシートのTARGET日（保存時の日付 date_key）へ表示日を自動で合わせる。
     // ===================
 
     function aimAvailable() {
@@ -324,11 +323,11 @@ var IslandMap = (function() {
 
         var rows = Object.keys(state.unitDataMap).map(function(k) { return state.unitDataMap[k]; });
         var virt = isVirtual(currentFile);
-        // 通常日: 選んだ基準（前日基準=表示日の前日まで / 当日基準=表示日を含む）で判定。
-        // 仮想日（データ無しのメモ日）: 当日データが無いので、常に最新実データ日（=前日）までで判定。
+        // 通常日: 表示日の前日までの実績で判定（forceBase:'prev'）。
+        // 仮想日（データ無しのメモ日）: 当日データが無いので、最新実データ日（=前日）までで判定。
         //   最新実データ日を窓に含める（forceBase:'current'）。'prev' にすると前日が抜けてしまう。
         var baseFile = virt ? getVirtualBaseFile() : currentFile;
-        var forceBase = virt ? 'current' : state.aimBase;
+        var forceBase = virt ? 'current' : 'prev';
         var targets = AimSheet.computeTargets(sheet, rows, baseFile, { forceBase: forceBase });
         if (token !== state.aimToken) return;
 
@@ -352,23 +351,51 @@ var IslandMap = (function() {
         });
     }
 
+    // シートのTARGET日（クラウド一覧の date_key = 保存時のTARGET）へ表示日を移す。
+    // 該当日が表示対象に無ければ何もしない。移動したら true。
+    function gotoAimSheetDate(author) {
+        var sheets = state.aimSheets || [];
+        var sh = null;
+        for (var i = 0; i < sheets.length; i++) { if (sheets[i].author === author) { sh = sheets[i]; break; } }
+        if (!sh || !sh.date_key) return false;
+        var key = String(sh.date_key).replace(/-/g, '_');
+        var files = getFiles();
+        for (var j = 0; j < files.length; j++) {
+            if (fileToDateKey(files[j]) === key) {
+                if (state.currentDateIndex === j) return false;
+                state.currentDateIndex = j;
+                return true;
+            }
+        }
+        return false;
+    }
+
     function enterAimMode() {
         var ctrl = document.getElementById('islandAimControls');
         if (ctrl) ctrl.hidden = false;
-        try { if (!state.aimAuthor) state.aimAuthor = localStorage.getItem(AIM_AUTHOR_KEY) || ''; } catch (e) {}
-        var baseSel = document.getElementById('islandAimBaseSelect');
-        if (baseSel) baseSel.value = state.aimBase;
+        var restored = false;
+        var moved = false;
+        try {
+            if (!state.aimAuthor) {
+                state.aimAuthor = localStorage.getItem(AIM_AUTHOR_KEY) || '';
+                restored = !!state.aimAuthor;
+            }
+        } catch (e) {}
         state.aimStatus = 'loading';
         renderLegend();
         renderIslandMap();
         loadAimSheetList(false).then(function() {
             renderAimSheetSelect();
+            // 前回選んだシートを復元したときも、そのTARGET日へ合わせる
+            if (restored && state.aimAuthor) moved = gotoAimSheetDate(state.aimAuthor);
         }).catch(function(e) {
             console.warn('狙い目シート一覧の取得エラー:', e);
             state.aimSheets = [];
             renderAimSheetSelect();
         }).then(function() {
-            if (state.viewMode === 'aim') return refreshAimMode();
+            if (state.viewMode !== 'aim') return;
+            // 表示日が変わったときは台データも読み直す
+            return moved ? render() : refreshAimMode();
         });
     }
 
@@ -616,7 +643,7 @@ var IslandMap = (function() {
             html += '<span class="legend-hint">この日はシートの条件に該当する台がありません</span>';
         } else {
             var baseText = isCurrentVirtual() ? '前日（最新実データ日）までの実績で判定'
-                : (state.aimBase === 'current' ? '当日を含む実績で判定' : '前日までの実績で判定');
+                : '前日までの実績で判定';
             html += '<span class="legend-hint">🎯 ' + n + '台／色は入場順ゾーン・💀は凹み順位／' + baseText + '</span>';
         }
         return html;
@@ -1116,20 +1143,14 @@ var IslandMap = (function() {
             aimSel.addEventListener('change', function() {
                 state.aimAuthor = this.value;
                 try { localStorage.setItem(AIM_AUTHOR_KEY, state.aimAuthor); } catch (e) {}
-                refreshAimMode();
-            });
-        }
-        var aimBaseSel = document.getElementById('islandAimBaseSelect');
-        if (aimBaseSel) {
-            try {
-                var savedBase = localStorage.getItem(AIM_BASE_KEY);
-                if (savedBase === 'prev' || savedBase === 'current') state.aimBase = savedBase;
-            } catch (e) {}
-            aimBaseSel.value = state.aimBase;
-            aimBaseSel.addEventListener('change', function() {
-                state.aimBase = (this.value === 'current') ? 'current' : 'prev';
-                try { localStorage.setItem(AIM_BASE_KEY, state.aimBase); } catch (e) {}
-                refreshAimMode();
+                // シートを選んだら、そのTARGET日へ表示日を自動で合わせる（日付が変わるなら表示全体を再描画）
+                if (state.aimAuthor && gotoAimSheetDate(state.aimAuthor)) {
+                    state.aimStatus = 'loading';
+                    renderLegend();
+                    render();
+                } else {
+                    refreshAimMode();
+                }
             });
         }
         var aimReload = document.getElementById('islandAimReloadBtn');

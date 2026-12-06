@@ -151,6 +151,7 @@ var MachineBadge = (function() {
      *              forcePrev … 仮想日などで強制的に前日基準にする
      *              badgeDays … 集計日数を一時的に上書き（狙い台の機種別日数用。未指定なら共通設定）
      *              forceBase … 'prev'|'current' 基準を設定に関わらず強制（島図の狙いモード用。forcePrev より優先）
+     *              noExclude … true で除外設定（イベント日/末尾0・5）を無視して連続した日を集計（狙い台シート用）
      *
      * 戻り値: { values: {key: 累積値}, windowFiles: [...] }
      *
@@ -181,6 +182,7 @@ var MachineBadge = (function() {
         var days = (opts.badgeDays > 0) ? opts.badgeDays : badgeDays;
         var usePrev = opts.forceBase ? (opts.forceBase === 'prev') : (opts.forcePrev || (badgeBase === 'prev'));
         var startIdx = usePrev ? baseIdx + 1 : baseIdx;
+        var isExcl = opts.noExclude ? function() { return false; } : isExcludedDate;
 
         var windowFiles = [];
         var excludedFiles = [];
@@ -189,7 +191,7 @@ var MachineBadge = (function() {
             // 直近 badgeDays カレンダー日を取り、その中から除外日を抜く
             var slice = allSorted.slice(startIdx, startIdx + days);
             slice.forEach(function(file) {
-                if (isExcludedDate(fileToDateKey(file))) {
+                if (isExcl(fileToDateKey(file))) {
                     excludedFiles.push(file);
                 } else {
                     windowFiles.push(file);
@@ -199,7 +201,7 @@ var MachineBadge = (function() {
             // fill: 除外日はスキップしつつ、有効日が badgeDays たまるまで遡る
             for (var i = startIdx; i < allSorted.length && windowFiles.length < days; i++) {
                 var f = allSorted[i];
-                if (isExcludedDate(fileToDateKey(f))) {
+                if (isExcl(fileToDateKey(f))) {
                     excludedFiles.push(f);
                     continue;
                 }
@@ -283,7 +285,8 @@ var MachineBadge = (function() {
      * dataCacheRef: グローバル dataCache
      * targetCol   : '差枚' or 'G数'
      * opts        : { baseFileOverride: 集計起点ファイル, forcePrev: 前日基準を強制, badgeDays: 集計日数の一時上書き,
-     *                  forceBase: 'prev'|'current' 基準を設定に関わらず強制, displayBase: 表示用の基準ラベルだけ上書き }
+     *                  forceBase: 'prev'|'current' 基準を設定に関わらず強制, displayBase: 表示用の基準ラベルだけ上書き,
+     *                  noExclude: 除外設定を無視（狙い台シート用） }
      *               ※仮想日（メモ用の翌日）は baseFileOverride=最新実データ日 + forceBase:'current' で呼ぶこと。
      *                 baseFileOverride が既に「前日」なので forcePrev を付けると前日分が抜ける。
      *
@@ -299,7 +302,7 @@ var MachineBadge = (function() {
         var forcePrev = !!opts.forcePrev;
 
         // --- 累積値を計算 ---
-        var cumResult = calcCumulativeValues(baseFile, dataCacheRef, col, { forcePrev: forcePrev, badgeDays: opts.badgeDays, forceBase: opts.forceBase });
+        var cumResult = calcCumulativeValues(baseFile, dataCacheRef, col, { forcePrev: forcePrev, badgeDays: opts.badgeDays, forceBase: opts.forceBase, noExclude: opts.noExclude });
         var cumValues = cumResult.values || {};
         var windowFiles = cumResult.windowFiles || [];
 
@@ -467,6 +470,7 @@ var MachineBadge = (function() {
     }
 
     // opts.daysLabel: 集計期間行のラベル / opts.hideDays, opts.hideBase: 集計期間・基準日の行を出さない
+    // opts.hideExclude / hideFill / hideRank: 集計除外・除外時の集計・表示順位の行を出さない（狙い台シート用）
     function renderSettingsHtml(idPrefix, opts) {
         idPrefix = idPrefix || 'mb';
         opts = opts || {};
@@ -474,6 +478,9 @@ var MachineBadge = (function() {
         // hideDays / hideBase: 集計期間・基準日の行を出さない（狙い台シートのようにシート側で別管理する場合）
         var hideDays = !!opts.hideDays;
         var hideBase = !!opts.hideBase;
+        var hideExclude = !!opts.hideExclude;
+        var hideFill = !!opts.hideFill;
+        var hideRank = !!opts.hideRank;
 
         // 集計期間セレクト（1〜15日）。iOS では select がネイティブホイールになる
         var daysOptions = '';
@@ -499,7 +506,7 @@ var MachineBadge = (function() {
             + '</select>'
             + '</div>')
             // 除外設定
-            + '<div class="mb-settings-item mb-exclude-item">'
+            + (hideExclude ? '' : '<div class="mb-settings-item mb-exclude-item">'
             + '<span>集計から除外:</span>'
             + '<div class="mb-exclude-checks">'
             +   '<label class="mb-exclude-label">'
@@ -511,17 +518,17 @@ var MachineBadge = (function() {
             +     '末尾0・5の日'
             +   '</label>'
             + '</div>'
-            + '</div>'
+            + '</div>')
             // 補完モード（除外時の窓の取り方）
-            + '<div class="mb-settings-item">'
+            + (hideFill ? '' : '<div class="mb-settings-item">'
             + '<span>除外時の集計:</span>'
             + '<select id="' + idPrefix + 'FillMode" class="mb-select">'
             + '<option value="fill"' + (fillMode === 'fill' ? ' selected' : '') + '>遡って日数を補う</option>'
             + '<option value="trim"' + (fillMode === 'trim' ? ' selected' : '') + '>抜くだけ（補わない）</option>'
             + '</select>'
-            + '</div>'
+            + '</div>')
             // 表示順位（🐙 / 💀）
-            + '<div class="mb-rank-wrap">'
+            + (hideRank ? '' : '<div class="mb-rank-wrap">'
             +   '<div class="mb-settings-item mb-rank-item">'
             +   '<span>🐙 表示順位:</span>'
             +   '<div class="mb-rank-checks">' + renderRankCheckboxes(idPrefix, 'Tako', takoRanks) + '</div>'
@@ -530,7 +537,7 @@ var MachineBadge = (function() {
             +   '<span>💀 表示順位:</span>'
             +   '<div class="mb-rank-checks">' + renderRankCheckboxes(idPrefix, 'Kubi', kubiRanks) + '</div>'
             +   '</div>'
-            + '</div>'
+            + '</div>')
             // 集計内訳（どの日を使って計算したか）のマウント点
             + '<div class="mb-window-info" id="' + idPrefix + 'WindowInfo"></div>'
             + '</div>';
