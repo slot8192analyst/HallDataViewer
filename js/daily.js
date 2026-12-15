@@ -572,12 +572,16 @@ function initColumnSelector() {
         allColumns.push('メモ');
     }
 
+    var staleSaved = false;
     var savedColumns = localStorage.getItem('visibleColumns');
     if (savedColumns) {
         try {
             var parsed = JSON.parse(savedColumns);
             parsed = parsed.map(function(col) { return col === '高設定タグ' ? 'タグ' : col; });
             visibleColumns = parsed.filter(function(col) { return allColumns.indexOf(col) !== -1; });
+            // 存在しない列（削除済みの列など）が保存値に残っていたら掃除して保存し直す。
+            // 掃除しないと DailyState.setState（ソート等）が古い保存値で visibleColumns を上書きし、列が復活する。
+            staleSaved = visibleColumns.length !== parsed.length;
             if (visibleColumns.length > 0 && visibleColumns.indexOf('機種内順位') === -1) {
                 visibleColumns.push('機種内順位');
             }
@@ -605,6 +609,8 @@ function initColumnSelector() {
             });
         }
     }
+
+    if (staleSaved) _persistVisibleColumns();
 
     renderColumnCheckboxes();
 }
@@ -1508,6 +1514,10 @@ function renderTableWithColumns(data, tableId, summaryId, columns) {
     var thead = table.querySelector('thead');
     var tbody = table.querySelector('tbody');
     var displayColumns = columns.length > 0 ? columns : allColumns;
+    // 存在しない列（古い保存値の残り）は描画しない
+    if (allColumns.length > 0) {
+        displayColumns = displayColumns.filter(function(h) { return allColumns.indexOf(h) !== -1; });
+    }
 
     thead.innerHTML = '<tr>' + displayColumns.map(function(h) {
         var fixed = fixedColClass(h);
