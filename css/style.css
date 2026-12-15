@@ -95,22 +95,6 @@ body {
     color: var(--on-primary);
 }
 
-/* 背景の方眼（上部だけ薄く見せる） */
-body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    background-image:
-        linear-gradient(var(--border-color) 1px, transparent 1px),
-        linear-gradient(90deg, var(--border-color) 1px, transparent 1px);
-    background-size: 80px 80px;
-    opacity: 0.35;
-    -webkit-mask-image: linear-gradient(#000, transparent 70%);
-    mask-image: linear-gradient(#000, transparent 70%);
-}
-
 :focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;

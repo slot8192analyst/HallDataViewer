@@ -5,7 +5,7 @@
 > コードを編集する前にこのファイルだけを読めば、「どのファイルに何が書いてあるか」「どこを直せばよいか」が分かることを目指す。
 > AI / 人間どちらも対象読者。**機能を追加・変更したらこのファイルも更新すること。**
 
-最終更新: 2026-09-15（解析タブ・集計タブ: 機種別モードの台数表示と台平均計算のバグ修正。旧: 2026-08-18（デッドコード削除フェーズ1: ボトムシート化で未使用になった旧バッジ設定モーダル（`#badgeModal` / `#kubiBadgeModal` / `#aimBadgePanel`）のHTMLと関連JS配線・CSSを削除。`preset.js` のユーザープリセットCRUD（`add`/`remove`/`rename`/`updateMachines`/`saveUserPresets`）と`components.css` の `.preset-manage-*` / `.preset-action-btn` 系スタイルを削除。既に削除済みだった `tagmatch.js` / `tagmatch.css` の記述、および実在しない `UNIT_STATUS_ORDER` 二重定義の記述を本ドキュメントから除去。機能変更なし。 / 旧: 2026-07-13（bottomsheet.js を追加（バッジ設定を共通ボトムシート化）。機種内バッジのロジックを改修：1台設置機種はバッジ非付与に変更、未ロード日の検知と警告表示、集計に使った日の可視化（集計内訳）を追加、集計期間を数値入力から選択式（1〜15日・iOSネイティブホイール）に変更。バッジ設定UIを DESIGN.md（DevFocus Dark）準拠に刷新。））
+最終更新: 2026-12-15
 
 ---
 
@@ -17,7 +17,7 @@
 | 言語 | バニラ JavaScript (ES5寄り / モジュールバンドラなし) + HTML + CSS |
 | 外部ライブラリ | [Chart.js](https://cdn.jsdelivr.net/npm/chart.js)（解析タブ・カレンダーのグラフ）、[html2canvas](https://cdn.jsdelivr.net/npm/html2canvas@1.4.1)（狙い台シートの画像出力）。いずれも CDN 読み込み |
 | フォント | [Google Fonts: Inter](https://fonts.google.com/specimen/Inter)（CDN読み込み、400/500/600/700）|
-| データ | `data/YYYY_MM.json`（月別の台データ）を `fetch` で読み込み。**実データはすべて JSON**（CSVファイルは存在しない） |
+| データ | `data/YYYY_MM.json`（月別の台データ）を `fetch` で読み込み。**実データはすべて JSON** |
 | 状態保存 | `localStorage` + URLクエリパラメータ（タグ・フィルター・選択日など）。狙い台シートは追加で **Cloudflare D1**（作成者ごとに端末間共有） |
 | バックエンド | 基本は不要（静的サイト）。狙い台シートの共有のみ **Cloudflare Workers + D1**（`/api/aim`）、取材掲示板のみ **Cloudflare Workers + D1**（`/api/board`）を利用 |
 | データ変換 | `converter/convert_csv_to_json.py`（HTML/CSV → 月別JSON、Python） |
@@ -44,7 +44,7 @@ webapp/
 ├── index.html                  … ガワ（ローディング・ホーム・各ページの空コンテナ）。各ページ実体は partials/ にある
 ├── files.json                  … 読み込む月別JSONのリスト（新しい月→古い月の順）
 ├── events.json                 … イベント/取材/新台情報（カレンダー・日付セレクタで使用）
-├── prompt.txt / README.md      … メモ書き
+├── README.md / CLAUDE.md / CODEMAP.md … 運用メモ・AI向け索引
 ├── DESIGN.md                   … デザインシステム仕様（DevFocus Dark テーマ）
 │
 ├── config-sample 相当 → js/config.js … ★サイト設定（ホール名・テーマ・機種プリセット）
@@ -68,7 +68,7 @@ webapp/
 │   ├── config.js  utils.js  data.js  chart.js
 │   ├── preset.js  hstag.js  machinebadge.js  bottomsheet.js
 │   ├── daily-state.js  daily.js  aim.js  memo.js  analysis.js
-│   ├── calendar.js  island.js
+│   ├── calendar.js  island.js  floating-nav.js
 │   ├── promotion.js            … 取材ページ共通モジュール（一覧・詳細・機種マトリクス・全体マトリクス）
 │   ├── board.js                … 取材掲示板モジュール（投稿・編集・削除・Cloudflare D1連携）
 │   └── router.js  app.js
@@ -86,10 +86,10 @@ webapp/
 │       └── zombie.html         … 取材「ゾンビ狩り」
 │
 ├── converter/
-|   └── convert_csv_to_json.py  … HTML/CSV → 月別JSON 変換スクリプト（更新時に使う）
+│   ├── anaslo_converter.py     … アナスロHTML → 月別JSON 変換（更新時に使う）
+│   ├── minrepo_converter.py    … みんれぽHTML → 月別JSON 変換
+│   └── rename.py               … 指定日の台番号順・機種名を基準日に合わせて並べ替え
 ```
-
-> **注**: `prompt.txt` は「やりたいこと」メモ。ディレクトリ構成の正は本ファイル。
 
 ---
 
@@ -107,9 +107,6 @@ webapp/
 | `BB` | int | ビッグボーナス回数 |
 | `RB` | int | レギュラーボーナス回数 |
 | `ART` | int | ART回数（非ART機は常に 0） |
-
-> **廃止フィールド**: `合成確率`・`BB確率`・`RB確率`・`ART確率` は削除済み。
-> 確率が必要な場合はフロント側で `G数 / (BB + RB)` 等により導出する。
 
 #### サンプルレコード
 ```json
@@ -159,7 +156,6 @@ webapp/
 読み込み順序（`index.html` 末尾）＝依存関係の順序：
 `config → utils → data → chart → preset → hstag → machinebadge → bottomsheet → daily-state → daily → aim → memo → analysis → calendar → island → promotion → board → router → app`
 
-> `tagmatch.js` / `compare.js` / `trend.js` は存在しない（廃止／改称済み）。
 > `router.js` は全ページJSの後・`app.js` の直前に読み込む。`app.js` の `init()` 末尾で `Router.start()` を呼ぶことで初期表示が確定する。
 
 ### グローバル名前空間
@@ -179,13 +175,13 @@ webapp/
 | **chart.js** | ~190 | Chart.js ラッパ。解析タブ・カレンダーのトレンドグラフ描画 | `renderTrendChart`, `CHART_COLORS` |
 | **preset.js** | ~282 | 機種フィルタープリセット（固定＋ユーザー定義）管理。判定方式は partial / exact / exclude。除外は `excludeKeywords`（部分一致）と `excludeMachines`（完全一致）の2系統。台数フィルタは `minCount`（下限）/ `maxCount`（上限）で、**選択中の日の設置台数**で判定（`resolve` の第3引数 `machineOptions` の `count` を参照） | `MachinePreset`（IIFE） |
 | **hstag.js** | ~849 | **汎用タグ判定エンジン**。条件（差枚/G数/機械割…）でAND/ORグループ判定。日別タブ等で共用 | `TagEngine`（IIFE） |
-| **machinebadge.js** | ~520 | 機種内順位バッジ（🐙タコだし／💀死に台）。直近N日累積で順位付け。**設置台数別ロジック**: 3台以上=機種内で順位付け、2台=💀のみ1位付与（🐙なし）、1台設置機種=**バッジ非付与**（比較不能のため。旧・横断グループ方式は廃止）。**未ロード日検知**: 集計窓に含まれるがデータ未ロードの日を `missingFiles` として記録し、バッジのツールチップとボトムシートで警告表示。**集計内訳の可視化**: `renderWindowInfo` で「計算に使った日／除外日／未ロード日」を一覧描画。集計期間は選択式（1〜15日）。設定UIは共通ボトムシートに表示 | `MachineBadge`（IIFE。主要: `assignBadges`, `assignBadgesForTrend`, `renderBadgeHtml/Inner`, `renderSettingsHtml`, `setupSettingsEvents`, `getLastWindowInfo`, `renderWindowInfo`） |
+| **machinebadge.js** | ~520 | 機種内順位バッジ（🐙タコだし／💀死に台）。直近N日累積で順位付け。**設置台数別ロジック**: 3台以上=機種内で順位付け、2台=💀のみ1位付与（🐙なし）、1台設置機種=**バッジ非付与**（比較不能のため）。**未ロード日検知**: 集計窓に含まれるがデータ未ロードの日を `missingFiles` として記録し、バッジのツールチップとボトムシートで警告表示。**集計内訳の可視化**: `renderWindowInfo` で「計算に使った日／除外日／未ロード日」を一覧描画。集計期間は選択式（1〜15日）。設定UIは共通ボトムシートに表示 | `MachineBadge`（IIFE。主要: `assignBadges`, `assignBadgesForTrend`, `renderBadgeHtml/Inner`, `renderSettingsHtml`, `setupSettingsEvents`, `getLastWindowInfo`, `renderWindowInfo`） |
 | **bottomsheet.js** | ~90 | **ボトムシート（ハーフモーダル）共通モジュール**。画面下部からスライドインする軽量シート。既存 `.app-modal` とは別系統で、DOM を動的生成する（partials に依存しない）。バッジ設定（日別・凹み推移・狙い台）の表示に共用。DESIGN.md 準拠（`--bg-elevated`・角丸8px・`--transition-normal`・44pxタップターゲット） | `BottomSheet`（IIFE: `create(id, {title})` → `setContent / open / close / isOpen / onOpen`、`get(id)`） |
 | **daily-state.js** | ~327 | **日別タブの状態管理**。localStorage + URL と双方向同期。`setState`で再描画をバッチ | `DailyState`（`get/setState/init/applyDefaultDate`） |
 | **daily.js** | ~2400 | **日別データページ**本体。テーブル描画、数値フィルター、タグ、表示列、バッジ、末尾統計、一括タグ付け、狙い台モーダル起動。バッジ設定はボトムシート（ensureDailyBadgeSheet）で表示 | `filterAndRender`, `setupDailyEventListeners`, `initDailyMachineFilter`, `dailyFilterGroups` |
-| **aim.js** | ~971 | **狙い台シート（AimSheet）**。日別タブのモーダルから起動。PC=HTML5 Drag&Drop／スマホ=長押しドラッグ＋タップメニューで凹み台を「最優先／優先／その他」ゾーンに区分け。💀🥇💀🥈💀🥉表記、html2canvasで1枚画像出力。保存は localStorage（自動）＋**Cloudflare D1**（作成者ごとに upsert・他人のシート読込／削除）。Worker URL は `AIM_API_URL` 定数。凹み判定は**シートに保存した値で計算**する（閲覧者のローカル凹み設定には依存しない）: `state.stdDays`（標準の凹み日数1〜7）・機種ごとの凹み日数（標準/1〜7日の列へドラッグ or タップで割り振り。`state.daysByMachine`）。旧シート（`stdDays` 無し）は読込時にローカル設定へフォールバック。作成タブの日付は「TARGET」（狙う日）。**未来日も指定可能**（`inputDateToFile` が最新実データ日より後の日付を仮想ファイルに変換、`isFutureTarget` / `dataFileOf`）。未来日は台一覧を最新実データ日から流用し、最新実データ日を含めて集計する（`forceBase:'current'` + `displayBase:'prev'`。表示上は前日基準）。既定のTARGETは最新実データ日の翌日。実データが入った日は自動で実ファイルに切り替わる。**集計は常に TARGET の前日から遡る前日基準（`forceBase:'prev'`）で、集計期間の除外（イベント日/末尾0・5）・除外時の集計・表示順位は使わない**（`MachineBadge` の `noExclude` オプション）。旧シートの `baseMode` は無視。島図の狙いモードも常に前日基準で、計算基準セレクトは廃止。シートを選ぶと（および前回シートの復元時）、クラウド一覧の `date_key`（保存時のTARGET）へ島図の表示日を自動で合わせる（`gotoAimSheetDate`）。仮想日（メモ日）は `baseFileOverride=最新実データ日 + forceBase:'current'` で呼ぶ（`forcePrev` だと前日分が窓から抜ける）。これらは1つの開閉パネル（`#aimSettingsPanel` / `toggleSettingsPanel`）にまとめている。画像ボタンは「🖼️ 画像をコピー」（`copyImage`）: html2canvas で1枚画像を生成し `navigator.clipboard.write([ClipboardItem])` でクリップボードへコピーする（LINE等へそのまま貼り付け可能）。Safari 対策で ClipboardItem には `Promise<Blob>` を渡す。コピー完了時は画面上部に「画像をコピーしました！」トースト。クリップボード非対応（http・古いブラウザ）やコピー拒否時は従来どおり PNG 保存へフォールバック。保存ボタンは「保存」（押下中はスピナー、完了時に画面上部へ「保存しました！」トースト `showSaveToast`）。シート一覧は `<select>` をやめ、トグルで開くメニュー（`#aimSheetMenu` / `renderSheetMenu`）で、行タップ＝読み込み・行右端の🗑＝その場で削除（`cloudDelete(author)`）。保存・削除時は `aimSheetsChanged` イベントで島図側のシート一覧キャッシュを破棄する。作成タブの説明文（`.aim-hint`）と未来日の説明表示は削除済み。座らない機種は「未配置」エリアに置く運用で、機種の表示/除外機能は廃止（旧シートの `hiddenMachines` / `hiddenRanksByPreset` は読み込み時に無視） | `AimSheet`（IIFE） |
+| **aim.js** | ~971 | **狙い台シート（AimSheet）**。日別タブのモーダルから起動。PC=HTML5 Drag&Drop／スマホ=長押しドラッグ＋タップメニューで凹み台を「最優先／優先／その他」ゾーンに区分け。💀🥇💀🥈💀🥉表記、html2canvasで1枚画像出力。保存は localStorage（自動）＋**Cloudflare D1**（作成者ごとに upsert・他人のシート読込／削除）。Worker URL は `AIM_API_URL` 定数。凹み判定は**シートに保存した値で計算**する（閲覧者のローカル凹み設定には依存しない）: `state.stdDays`（標準の凹み日数1〜7）・機種ごとの凹み日数（標準/1〜7日の列へドラッグ or タップで割り振り。`state.daysByMachine`）。作成タブの日付は「TARGET」（狙う日）。**未来日も指定可能**（`inputDateToFile` が最新実データ日より後の日付を仮想ファイルに変換、`isFutureTarget` / `dataFileOf`）。未来日は台一覧を最新実データ日から流用し、最新実データ日を含めて集計する（`forceBase:'current'` + `displayBase:'prev'`。表示上は前日基準）。既定のTARGETは最新実データ日の翌日。実データが入った日は自動で実ファイルに切り替わる。**集計は常に TARGET の前日から遡る前日基準（`forceBase:'prev'`）で、集計期間の除外（イベント日/末尾0・5）・除外時の集計・表示順位は使わない**（`MachineBadge` の `noExclude` オプション）。島図の狙いモードも常に前日基準。シートを選ぶと（および前回シートの復元時）、クラウド一覧の `date_key`（保存時のTARGET）へ島図の表示日を自動で合わせる（`gotoAimSheetDate`）。仮想日（メモ日）は `baseFileOverride=最新実データ日 + forceBase:'current'` で呼ぶ（`forcePrev` だと前日分が窓から抜ける）。これらは1つの開閉パネル（`#aimSettingsPanel` / `toggleSettingsPanel`）にまとめている。画像ボタンは「🖼️ 画像をコピー」（`copyImage`）: html2canvas で1枚画像を生成し `navigator.clipboard.write([ClipboardItem])` でクリップボードへコピーする（LINE等へそのまま貼り付け可能）。Safari 対策で ClipboardItem には `Promise<Blob>` を渡す。コピー完了時は画面上部に「画像をコピーしました！」トースト。クリップボード非対応（http・古いブラウザ）やコピー拒否時は従来どおり PNG 保存へフォールバック。保存ボタンは「保存」（押下中はスピナー、完了時に画面上部へ「保存しました！」トースト `showSaveToast`）。シート一覧はトグルで開くメニュー（`#aimSheetMenu` / `renderSheetMenu`）で、行タップ＝読み込み・行右端の🗑＝その場で削除（`cloudDelete(author)`）。保存・削除時は `aimSheetsChanged` イベントで島図側のシート一覧キャッシュを破棄する。座らない機種は「未配置」エリアに置く運用 | `AimSheet`（IIFE） |
 | **memo.js** | ~300 | **着席メモ**。日別タブのメモ列セルタップで起動する小モーダル（SeatMemo.openEditor）と、ヒートマップ（島図）の台ポップアップ内フォーム（SeatMemo.mountEditor）で共用。項目は着席者＋設定バッジ4/5/6（バッジをタップで有効/無効、有効なものだけ保存＝サーバ送信）。記録者は廃止 | `SeatMemo`（IIFE） |
-| **analysis.js** | ~1218 | **解析タブ**（旧データトレンド。ファイル名のみ analysis に改称、内部の関数・変数名は trend 由来のまま）。期間集計（台別/機種別、合計/平均）、Chart.jsグラフ、3段キャッシュ最適化。凹み推移タブのバッジ設定はボトムシート（ensureKubiBadgeSheet） | `loadTrendData`, `setupTrendEventListeners`, `initTrendMachineFilter`, `trendCache`, `activeTrendFilters` |
+| **analysis.js** | ~1218 | **解析タブ**（内部の関数・変数名は trend 由来の名前）。期間集計（台別/機種別、合計/平均）、Chart.jsグラフ、3段キャッシュ最適化。凹み推移タブのバッジ設定はボトムシート（ensureKubiBadgeSheet） | `loadTrendData`, `setupTrendEventListeners`, `initTrendMachineFilter`, `trendCache`, `activeTrendFilters` |
 | **calendar.js** | ~885 | **カレンダータブ**。月間集計、イベント表示、累積差枚推移グラフ、日別タブへ遷移 | `renderCalendar`, `setupCalendarEventListeners`, `navigateToDailyData` |
 | **island.js** | ~688 | **ヒートマップ（島図）タブ**。`island-config.json`でレイアウト描画、表示モード切替 | `IslandMap`（`init/render`） |
 | **promotion.js** | ~789 | **取材ページ共通モジュール**。取材ごとの開催日一覧（カード形式）・詳細（対象機種テーブル＋その日の全台ランキング）・対象機種マトリクス（縦:機種 × 横:開催日）・全体マトリクス（3取材一覧）を描画。`events.json` の `target_machines` / `candidate_machines` を参照。未来日（まだデータなし）は案内のみ表示。取材名定義 `PROMO_NAMES`・カラー定義 `PROMO_COLORS` を保持 | `Promotion`（IIFE: `render`, `renderOverview`, `PROMO_NAMES`, `PROMO_COLORS`, `PROMO_LABELS`） |
@@ -203,7 +199,7 @@ webapp/
 | `style.css` | 全体レイアウト、`<h1>`、`.tabs`、ローディング画面。フォント Inter・角丸 8px（`--radius-sm/md/lg`）を統一定義 |
 | `components.css` | **共通部品（最大）**: テーブル `.table-wrapper`、モーダル `.app-modal`、ボタン、トースト、検索セレクト、チップ |
 | `daily.css` | 日別タブ固有（フィルターバー、各モーダル） |
-| `analysis.css` | 解析タブ（グラフ、固定列テーブル、機種サマリーカード）。旧 trend.css |
+| `analysis.css` | 解析タブ（グラフ、固定列テーブル、機種サマリーカード） |
 | `calendar.css` | カレンダー（グリッド、凡例、月間推移グラフ） |
 | `island.css` | 島図（マップ、ヒートマップセル、台詳細モーダル） |
 | `machinebadge.css` | 機種内バッジの見た目。加えて**バッジ設定ボトムシート**（`.bottom-sheet` 系）と設定UI・集計内訳（`.mb-window-*`）のスタイルを内包。DESIGN.md（DevFocus Dark）準拠に刷新済み（色変数化・角丸8px・44pxタップターゲット・独自ライトメディアクエリ廃止） |
@@ -224,15 +220,13 @@ webapp/
 | ホーム | `home` | router.js | 各ページへのランチャー（カード選択）。起動直後の初期画面 |
 | 日別データ | `daily` | daily.js / daily-state.js / aim.js | 1日分の全台テーブル。検索・ソート・数値フィルター・タグ・表示列・機種内バッジ・台番号末尾統計・CSV/コピー。「狙い台作成」モーダル（aim.js） |
 | 狙い台作成 | `aim` | aim.js | 凹み台（💀）を「最優先/優先/その他」ゾーンに区分け、1枚画像出力・クラウド共有 |
-| 解析 | `analysis` | analysis.js | 期間内の推移（台別/機種別、合計/平均）、Chart.jsグラフ。旧「データトレンド」 |
+| 解析 | `analysis` | analysis.js | 期間内の推移（台別/機種別、合計/平均）、Chart.jsグラフ |
 | カレンダー | `calendar` | calendar.js | 月カレンダーに日別サマリー＋イベント、月間累積差枚推移グラフ |
 | ヒートマップ | `island` | island.js | フロア島図上に差枚/機械割/G数/タグを色分け表示 |
 | 取材ハブ | `promotion` | promotion.js / board.js | 3取材（天運総撃・奥義の矢・ゾンビ狩り）への入口。全体マトリクス（3取材一覧）＋掲示板（hub） |
 | 天運総撃 | `tenun` | promotion.js / board.js | 取材「天運総撃」の開催日一覧・詳細・機種マトリクス・掲示板 |
 | 奥義の矢 | `ougi` | promotion.js / board.js | 取材「奥義の矢」の開催日一覧・詳細・機種マトリクス・掲示板 |
 | ゾンビ狩り | `zombie` | promotion.js / board.js | 取材「ゾンビ狩り」の開催日一覧・詳細・機種マトリクス・掲示板 |
-
-> **注**: 旧「メモ」タブ（`#memo`）は廃止済み（日別タブのインラインメモに統合）。
 
 ---
 
@@ -250,7 +244,6 @@ webapp/
 - 判定方式 `matchMode`: `partial`（部分一致）/ `exact`（`machines` 完全一致）/ `exclude`（除外方式）
 - 除外方式の補助: `excludeKeywords`（部分一致除外）/ `excludeMachines`（完全一致除外）
 - 台数で絞る: `minCount`（下限）/ `maxCount`（上限）。**選択中の日**の設置台数で判定
-- ユーザープリセットの保存・管理UI（💾⚙️）は廃止済み。`MachinePreset.add/remove/rename/updateMachines` のロジックは後方互換のため残置（未使用）
 
 ### 機種内バッジ（`machinebadge.js` / `MachineBadge`）
 - その日を含む**直近N日間の累積差枚（or G数）**で同一機種内の順位を算出
@@ -258,7 +251,7 @@ webapp/
 - **設置台数別ロジック**（日別タブ `assignBadges`。設置台数の判定は「基準日の設置台数」）:
   - 3台以上 … 機種内で 🐙💀 を通常どおり順位付け
   - 2台 … 💀（死に台）1位のみ付与。🐙 は付けない（2台同値ならバッジなし）
-  - 1台 … **バッジを付けない**（単独では比較不能のため。旧・1台設置機種の横断グループ方式は廃止）
+  - 1台 … **バッジを付けない**（単独では比較不能のため）
   - 解析タブ（`assignBadgesForTrend`）はこのロジック非対象（選択期間合計での機種内順位のまま）
 - **未ロード日の扱い**: 集計窓（`windowFiles`）に含まれるが `dataCache` 未ロードの日は集計から欠落する。この日を `missingFiles` として記録し、バッジのツールチップに「⚠未ロードN日ぶん欠落」、設定シートに警告一覧を表示する。時間を置いて再計算すると反映される
 - **集計内訳の可視化**: 直近の計算で使った窓情報を `_lastWindowInfo` に保持。`renderWindowInfo(idPrefix)` で「計算に使った日（範囲・チップ）／除外日／未ロード日」を設定シート内に描画する。`getLastWindowInfo()` で内訳を取得可能
@@ -309,7 +302,7 @@ webapp/
 ## 8. データ更新フロー（運用）
 
 1. 日別のHTML/CSVデータを用意
-2. `converter/convert_csv_to_json.py` を実行 → `data/YYYY_MM.json` を生成/追記し、`files.json` を更新
+2. `converter/anaslo_converter.py`（みんれぽは `minrepo_converter.py`） を実行 → `data/YYYY_MM.json` を生成/追記し、`files.json` を更新
 3. 新しい月を追加した場合は `files.json` の `monthly` 配列**先頭**に追記（新しい順）
 4. イベントは `events.json` を手動編集（取材は `target_machines` / `candidate_machines` / `report_url` / `note` も設定可）
 5. レイアウト変更時は `island-config.json` / `position.csv` を編集
@@ -353,10 +346,7 @@ webapp/
 
 - `dataCache` のキーは `data/YYYY_MM_DD.csv` という**疑似CSVファイル名**（実体はJSON）。`loadCSV()` は実際にはキャッシュ参照のみ。日付URLでは `.csv` を省く（`daily-state.js` の `stripDateFileExt/restoreDateFileExt` で変換、内部キーは従来どおり `.csv` 付き）
 - グローバル変数（`CSV_FILES` 等）と `HallData.store` が**二重管理**。`syncToStore/syncFromStore` で都度同期している。
-- `compare.js` / `compare.css` / `trend.js` / `trend.css` は**存在しない**（廃止・リネーム済み）。
-- 解析タブ（`analysis.js`）は**ファイル名のみ改称**されており、内部の関数・変数名（`loadTrendData` / `setupTrendEventListeners` / `trendCache` / `activeTrendFilters` など）は依然 trend 由来の名前のまま。
-- ~~全データを文字列で保持しているため、数値比較・ソート時は各所でパースしている。~~ → データ形式変更済み。台番号・G数・差枚・BB・RB・ART はint型で保存されるため、JS側の `parseInt` 処理は不要になった（既存コードに残っている箇所は順次整理）。
-- 機種フィルターの💾保存・⚙️管理ボタンは廃止済み。これに伴い `preset.js` のユーザープリセットCRUD（`add`/`remove`/`rename`/`updateMachines` と `saveUserPresets`）および `components.css` の `.preset-save-btn` / `.preset-manage-btn` / `.preset-manage-panel` 系・`.preset-action-btn` 系スタイルは**削除済み**。`MachinePreset` の公開APIは `getAll` / `getBuiltinPresets` / `getUserPresets` / `resolve` の4つ。ユーザープリセットは読み出し専用（新規保存する導線は現状無い）。
+- 解析タブ（`analysis.js`）の内部の関数・変数名（`loadTrendData` / `setupTrendEventListeners` / `trendCache` / `activeTrendFilters` など）は trend 由来の名前。
 - プリセットの `exact` / `excludeMachines` はデータの `機種名` と**完全一致**が前提。表記ゆれがあるとマッチしないため、機種追加時は実データと突き合わせて都度修正する運用。
 - バッジの台数別ロジックは日別タブ（`assignBadges`）のみ。解析タブ（`assignBadgesForTrend`）は従来の機種内順位のまま二系統が併存している。
 - 狙い台シート・取材掲示板のクラウド保存はそれぞれ `aim.js` の `AIM_API_URL`、`board.js` の `BOARD_API_URL` にハードコードされた Cloudflare Worker URL に依存。Worker/D1 未デプロイ時は localStorage 保存のみ動作し、クラウド操作は失敗する。
@@ -366,8 +356,7 @@ webapp/
 - `index.html` は要素IDの一覧の正ではなくなった。日別/解析/カレンダー/島図の各要素IDは対応する `partials/*.html` を参照すること（ホームとローディングのみ index.html に直接ある）。
 - `board.js` の `startEdit` 内のキャンセル処理に `null` 参照の可能性がある（`list.closest('.promo-memo')` の戻り値を `loadPosts` に渡している箇所）。現状は `reloadByBoard` で回避しているが、将来の改修時に注意。
 - ボトムシートのスタイルは `machinebadge.css` に同梱している（`.bottom-sheet` 系）。バッジ以外の用途でボトムシートを使う場合は、独立CSS（例: `bottomsheet.css`）への切り出しを検討すること。
-- 機種内バッジの「1台設置機種はバッジ非付与」への変更に伴い、旧・横断グループ方式のロジック（`singleUnitItems` 集約）は `assignBadges` から削除済み。`assignBadgesForTrend`（解析の集計タブ）は従来どおり機種内順位のみで、台数別ロジック・1台非付与・未ロード検知は非対象。
-- 旧バッジ設定モーダル（`partials/daily.html` の `#badgeModal`、`partials/analysis.html` の `#kubiBadgeModal`、`partials/aim.html` の `#aimBadgePanel`）はボトムシート化に伴い**HTMLごと削除済み**。現行のバッジ設定UIは `BottomSheet`（日別: `ensureDailyBadgeSheet` / `dailyMb*`、狙い台: 開閉パネル `#aimSettingsPanel` / `aimMb*`、解析: `ensureKubiBadgeSheet`）に一本化されている。開閉ボタン（`#openBadgeModal` / `#aimSettingsToggle` / `#openKubiBadgeSettings`）はシートを開く役割で残置。
+- バッジ設定UIは `BottomSheet`（日別: `ensureDailyBadgeSheet` / `dailyMb*`、狙い台: 開閉パネル `#aimSettingsPanel` / `aimMb*`、解析: `ensureKubiBadgeSheet`）に一本化されている。開閉ボタン（`#openBadgeModal` / `#aimSettingsToggle` / `#openKubiBadgeSettings`）がシートを開く。
 - 日別タブのテーブルは機種名・台番号の2列を左固定（CSS `position: sticky`）している。固定は列名クラス（`.col-fixed-machine` / `.col-fixed-unit`）ベースで、`js/daily.js` の `fixedColClass()` がヘッダ・セル生成時にクラスを付与する。**機種名列の `width` と台番号列の `left` は必ず同値**にすること（`css/daily.css` セクション1の既定 / スマホ≤480 / PC≥769 の3箇所にペアで存在）。ズレると2列が重なる。また sticky セルは背景が透けるため、`--bg-elevated` のフォールバック背景＋行縞（even/odd）背景を固定セルに明示している。
 - 機種名・台番号の2列は表示列フィルタ（表示列モーダル）から除外され常時表示になる（`js/daily.js` の `ALWAYS_VISIBLE_COLUMNS`）。チェックボックスに出さず、`updateVisibleColumns` / `initColumnSelector` で必ず `visibleColumns` に含めるよう保証している。
 

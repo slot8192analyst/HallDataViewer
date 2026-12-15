@@ -2429,142 +2429,142 @@ css	.tokutei-per-unit	css/promotion.css	382
 sect	機種名列は左寄せ・横スクロール時に左固定	css/promotion.css	147
 sect	セルの ●/○ は背景の塗りつぶしで表現（文字は背景と同色で隠す）	css/promotion.css	172
 sect	全体マトリクス（4取材一覧）	css/promotion.css	334
-css	.plus	css/style.css	122
-css	.minus	css/style.css	127
-css	.zero	css/style.css	131
-css	.text-center	css/style.css	135
-css	.text-muted	css/style.css	139
-css	.tab-content	css/style.css	148
-css	.tabs	css/style.css	183
-css	.tab-btn	css/style.css	192
-css	.tab-btn	css/style.css	206
-css	.tab-btn	css/style.css	212
-css	.active	css/style.css	212
-css	.tab-content	css/style.css	218
-css	.tab-content	css/style.css	222
-css	.active	css/style.css	222
-css	.scroll-x	css/style.css	248
-css	.btn-danger	css/style.css	261
-css	.btn-danger	css/style.css	280
-css	.btn-primary	css/style.css	287
-css	.btn-primary	css/style.css	292
-css	.btn-primary	css/style.css	295
-css	.btn-secondary	css/style.css	300
-css	.btn-secondary	css/style.css	305
-css	.btn-secondary	css/style.css	309
-css	.btn-ghost	css/style.css	314
-css	.btn-ghost	css/style.css	320
-css	.btn-ghost	css/style.css	324
-css	.btn-danger	css/style.css	329
-css	.btn-danger	css/style.css	334
-css	.btn-danger	css/style.css	337
-css	.modal-btn	css/style.css	345
-css	.primary	css/style.css	345
-css	.modal-btn	css/style.css	366
-css	.primary	css/style.css	366
-css	.modal-btn	css/style.css	371
-css	.primary	css/style.css	371
-css	.modal-btn	css/style.css	376
-css	.primary	css/style.css	376
-css	.modal-btn	css/style.css	396
-css	.primary	css/style.css	396
-css	.modal-btn	css/style.css	401
-css	.primary	css/style.css	401
-css	.btn-small	css/style.css	406
-css	.btn-small	css/style.css	424
-css	.btn-small	css/style.css	429
+css	.plus	css/style.css	106
+css	.minus	css/style.css	111
+css	.zero	css/style.css	115
+css	.text-center	css/style.css	119
+css	.text-muted	css/style.css	123
+css	.tab-content	css/style.css	132
+css	.tabs	css/style.css	167
+css	.tab-btn	css/style.css	176
+css	.tab-btn	css/style.css	190
+css	.tab-btn	css/style.css	196
+css	.active	css/style.css	196
+css	.tab-content	css/style.css	202
+css	.tab-content	css/style.css	206
+css	.active	css/style.css	206
+css	.scroll-x	css/style.css	232
+css	.btn-danger	css/style.css	245
+css	.btn-danger	css/style.css	264
+css	.btn-primary	css/style.css	271
+css	.btn-primary	css/style.css	276
+css	.btn-primary	css/style.css	279
+css	.btn-secondary	css/style.css	284
+css	.btn-secondary	css/style.css	289
+css	.btn-secondary	css/style.css	293
+css	.btn-ghost	css/style.css	298
+css	.btn-ghost	css/style.css	304
+css	.btn-ghost	css/style.css	308
+css	.btn-danger	css/style.css	313
+css	.btn-danger	css/style.css	318
+css	.btn-danger	css/style.css	321
+css	.modal-btn	css/style.css	329
+css	.primary	css/style.css	329
+css	.modal-btn	css/style.css	350
+css	.primary	css/style.css	350
+css	.modal-btn	css/style.css	355
+css	.primary	css/style.css	355
+css	.modal-btn	css/style.css	360
+css	.primary	css/style.css	360
+css	.modal-btn	css/style.css	380
+css	.primary	css/style.css	380
+css	.modal-btn	css/style.css	385
+css	.primary	css/style.css	385
+css	.btn-small	css/style.css	390
+css	.btn-small	css/style.css	408
+css	.btn-small	css/style.css	413
+css	.preset-btn	css/style.css	418
 css	.preset-btn	css/style.css	434
-css	.preset-btn	css/style.css	450
+css	.input	css/style.css	485
 css	.input	css/style.css	501
-css	.input	css/style.css	517
-css	.input	css/style.css	521
-css	.controls	css/style.css	528
-css	.controls	css/style.css	536
-css	.controls	css/style.css	543
-css	.control-group	css/style.css	547
-css	.control-group	css/style.css	553
-css	.control-group	css/style.css	559
-css	.date-nav	css/style.css	566
-css	.date-nav	css/style.css	573
-css	.date-nav	css/style.css	586
-css	.current-date	css/style.css	590
-css	.summary	css/style.css	600
-css	.summary	css/style.css	608
-css	.table-wrapper	css/style.css	616
-css	.table-actions	css/style.css	658
-css	.btn-download	css/style.css	665
-css	.btn-download	css/style.css	683
-css	.btn-download	css/style.css	689
-css	.btn-copy	css/style.css	693
-css	.copied	css/style.css	693
-css	.btn-copy	css/style.css	699
-css	.copied	css/style.css	699
-css	.copy-toast	css/style.css	706
-css	.copy-toast	css/style.css	723
-css	.show	css/style.css	723
-css	.copy-toast	css/style.css	728
-css	.error	css/style.css	728
-css	.loading-screen	css/style.css	735
-css	.loading-screen	css/style.css	749
-css	.hidden	css/style.css	749
-css	.loading-content	css/style.css	754
-css	.loading-spinner	css/style.css	759
-css	.loading-text	css/style.css	775
-css	.loading-progress	css/style.css	781
-css	.loading-progress-bar	css/style.css	790
-css	.loading-status	css/style.css	798
+css	.input	css/style.css	505
+css	.controls	css/style.css	512
+css	.controls	css/style.css	520
+css	.controls	css/style.css	527
+css	.control-group	css/style.css	531
+css	.control-group	css/style.css	537
+css	.control-group	css/style.css	543
+css	.date-nav	css/style.css	550
+css	.date-nav	css/style.css	557
+css	.date-nav	css/style.css	570
+css	.current-date	css/style.css	574
+css	.summary	css/style.css	584
+css	.summary	css/style.css	592
+css	.table-wrapper	css/style.css	600
+css	.table-actions	css/style.css	642
+css	.btn-download	css/style.css	649
+css	.btn-download	css/style.css	667
+css	.btn-download	css/style.css	673
+css	.btn-copy	css/style.css	677
+css	.copied	css/style.css	677
+css	.btn-copy	css/style.css	683
+css	.copied	css/style.css	683
+css	.copy-toast	css/style.css	690
+css	.copy-toast	css/style.css	707
+css	.show	css/style.css	707
+css	.copy-toast	css/style.css	712
+css	.error	css/style.css	712
+css	.loading-screen	css/style.css	719
+css	.loading-screen	css/style.css	733
+css	.hidden	css/style.css	733
+css	.loading-content	css/style.css	738
+css	.loading-spinner	css/style.css	743
+css	.loading-text	css/style.css	759
+css	.loading-progress	css/style.css	765
+css	.loading-progress-bar	css/style.css	774
+css	.loading-status	css/style.css	782
+css	.background-loading-indicator	css/style.css	788
 css	.background-loading-indicator	css/style.css	804
-css	.background-loading-indicator	css/style.css	820
-css	.hidden	css/style.css	820
-css	.background-loading-indicator	css/style.css	826
-css	.mini-spinner	css/style.css	826
-css	.background-loading-indicator	css/style.css	835
-css	.loading-info	css/style.css	835
-css	.background-loading-indicator	css/style.css	841
-css	.loading-title	css/style.css	841
-css	.background-loading-indicator	css/style.css	846
-css	.loading-detail	css/style.css	846
-css	.no-data-message	css/style.css	852
-css	.summary-cards	css/style.css	1065
-css	.stat-card	css/style.css	1072
-css	.stat-label	css/style.css	1082
-css	.stat-value	css/style.css	1088
-css	.stat-unit	css/style.css	1095
-css	.summary-note	css/style.css	1102
-css	.floating-menu-btn	css/style.css	1129
-css	.floating-menu-btn	css/style.css	1155
-css	.visible	css/style.css	1155
-css	.floating-menu-btn	css/style.css	1160
-css	.floating-menu-btn	css/style.css	1165
-css	.hamburger-line	css/style.css	1169
-css	.floating-menu-btn	css/style.css	1179
-css	.open	css/style.css	1179
-css	.hamburger-line	css/style.css	1179
-css	.floating-menu-btn	css/style.css	1182
-css	.open	css/style.css	1182
-css	.hamburger-line	css/style.css	1182
-css	.floating-menu-btn	css/style.css	1186
-css	.open	css/style.css	1186
-css	.hamburger-line	css/style.css	1186
-css	.half-modal-overlay	css/style.css	1193
-css	.half-modal-overlay	css/style.css	1205
-css	.open	css/style.css	1205
-css	.half-modal	css/style.css	1213
-css	.half-modal	css/style.css	1237
-css	.open	css/style.css	1237
-css	.half-modal-handle	css/style.css	1243
-css	.half-modal-header	css/style.css	1253
-css	.half-modal-current	css/style.css	1261
-css	.half-modal-close-btn	css/style.css	1267
-css	.half-modal-close-btn	css/style.css	1284
-css	.half-modal-nav	css/style.css	1290
-css	.half-modal-nav-item	css/style.css	1299
-css	.half-modal-nav-item	css/style.css	1318
-css	.half-modal-nav-item	css/style.css	1324
-css	.half-modal-nav-item	css/style.css	1328
-css	.current-page	css/style.css	1328
-css	.half-modal-nav-icon	css/style.css	1335
-css	.half-modal-nav-label	css/style.css	1340
+css	.hidden	css/style.css	804
+css	.background-loading-indicator	css/style.css	810
+css	.mini-spinner	css/style.css	810
+css	.background-loading-indicator	css/style.css	819
+css	.loading-info	css/style.css	819
+css	.background-loading-indicator	css/style.css	825
+css	.loading-title	css/style.css	825
+css	.background-loading-indicator	css/style.css	830
+css	.loading-detail	css/style.css	830
+css	.no-data-message	css/style.css	836
+css	.summary-cards	css/style.css	1049
+css	.stat-card	css/style.css	1056
+css	.stat-label	css/style.css	1066
+css	.stat-value	css/style.css	1072
+css	.stat-unit	css/style.css	1079
+css	.summary-note	css/style.css	1086
+css	.floating-menu-btn	css/style.css	1113
+css	.floating-menu-btn	css/style.css	1139
+css	.visible	css/style.css	1139
+css	.floating-menu-btn	css/style.css	1144
+css	.floating-menu-btn	css/style.css	1149
+css	.hamburger-line	css/style.css	1153
+css	.floating-menu-btn	css/style.css	1163
+css	.open	css/style.css	1163
+css	.hamburger-line	css/style.css	1163
+css	.floating-menu-btn	css/style.css	1166
+css	.open	css/style.css	1166
+css	.hamburger-line	css/style.css	1166
+css	.floating-menu-btn	css/style.css	1170
+css	.open	css/style.css	1170
+css	.hamburger-line	css/style.css	1170
+css	.half-modal-overlay	css/style.css	1177
+css	.half-modal-overlay	css/style.css	1189
+css	.open	css/style.css	1189
+css	.half-modal	css/style.css	1197
+css	.half-modal	css/style.css	1221
+css	.open	css/style.css	1221
+css	.half-modal-handle	css/style.css	1227
+css	.half-modal-header	css/style.css	1237
+css	.half-modal-current	css/style.css	1245
+css	.half-modal-close-btn	css/style.css	1251
+css	.half-modal-close-btn	css/style.css	1268
+css	.half-modal-nav	css/style.css	1274
+css	.half-modal-nav-item	css/style.css	1283
+css	.half-modal-nav-item	css/style.css	1302
+css	.half-modal-nav-item	css/style.css	1308
+css	.half-modal-nav-item	css/style.css	1312
+css	.current-page	css/style.css	1312
+css	.half-modal-nav-icon	css/style.css	1319
+css	.half-modal-nav-label	css/style.css	1324
 sect	━━━ ベースフォントサイズ ━━━	css/style.css	12
 sect	━━━ 角丸（直角 = 0。丸スピナーのみ 50% を個別指定） ━━━	css/style.css	22
 sect	━━━ スペーシング（4pxベース / DESIGN.md § Spacing） ━━━	css/style.css	28
@@ -2577,47 +2577,46 @@ sect	━━━ スマホ用ボタン間隔（DESIGN.md § Touch Button Sizing）
 sect	小さいボタンほど誤タップしやすいため間隔を広く取る（サイズと反比例）	css/style.css	51
 sect	━━━ トランジション（DESIGN.md § Motion） ━━━	css/style.css	57
 sect	━━━ z-index管理 ━━━	css/style.css	61
-sect	背景の方眼（上部だけ薄く見せる）	css/style.css	98
-sect	ロゴマーク（菱形 + グロー）	css/style.css	168
-sect	選択中=白地反転（チップ型）	css/style.css	211
-sect	タップ時のデフォルトハイライトを消してCSS :active に統一	css/style.css	230
-sect	タップ時フィードバック（:active で視覚的確認）	css/style.css	240
-sect	スクロールコンテナ	css/style.css	246
-sect	── 新規統一クラス（4種） ──	css/style.css	257
-sect	Primary: 最重要アクション	css/style.css	286
-sect	Secondary: サブアクション	css/style.css	299
-sect	Ghost: 軽いアクション（最小高36px）	css/style.css	313
-sect	Danger: 削除・リセットなど不可逆操作	css/style.css	328
-sect	── 既存クラス → 新規クラスへのエイリアス（後方互換） ──	css/style.css	341
-sect	既存のHTMLを変更せずに新規スタイルを適用する	css/style.css	342
-sect	btn-small: Ghost相当 + 最小高さ保証	css/style.css	405
-sect	preset-btn: Secondary相当	css/style.css	433
-sect	無効化状態（共通）	css/style.css	456
-sect	全フォーム要素に44px最小高さ + タッチ最適化	css/style.css	468
-sect	.input クラス: DESIGN.md § Forms 標準入力欄	css/style.css	500
-sect	padding は フォーム共通ルール（--space-2 --space-3）を継承	css/style.css	539
-sect	バックグラウンド読み込みインジケーター	css/style.css	803
-sect	データなしメッセージ	css/style.css	851
-sect	min-height:44px / padding は共通ルールを維持	css/style.css	931
-sect	── スマホ用ボタンサイズ（DESIGN.md § Touch Button Sizing） ──	css/style.css	934
-sect	高優先度: Primary / Danger → 72px	css/style.css	935
-sect	中優先度: Secondary → 60px	css/style.css	942
-sect	低優先度: Ghost / icon-btn → 44px	css/style.css	947
-sect	後方互換エイリアスにも同じ優先度を適用	css/style.css	954
-sect	btn-reset / modal-btn（非primary） → Secondary相当（中優先度）	css/style.css	963
-sect	btn-small → Ghost相当（低優先度）	css/style.css	969
-sect	ボタングループのギャップ補助クラス	css/style.css	974
-sect	タブレット以下: 3列	css/style.css	1108
-sect	スマホ: 2列	css/style.css	1115
-sect	初期は非表示（hidden 属性でも制御するが、アニメのため opacity も使う）	css/style.css	1150
-sect	ハンバーガー → ✕ アニメーション（モーダルオープン時）	css/style.css	1178
-sect	初期位置: 画面下に隠れている	css/style.css	1225
-sect	最大高さ: 画面の55%	css/style.css	1230
-sect	ドラッグハンドル	css/style.css	1242
-sect	ヘッダー	css/style.css	1252
-sect	ナビゲーショングリッド	css/style.css	1289
-sect	スマホ: 3列	css/style.css	1347
-sect	PC広幅: 7列	css/style.css	1368
+sect	ロゴマーク（菱形 + グロー）	css/style.css	152
+sect	選択中=白地反転（チップ型）	css/style.css	195
+sect	タップ時のデフォルトハイライトを消してCSS :active に統一	css/style.css	214
+sect	タップ時フィードバック（:active で視覚的確認）	css/style.css	224
+sect	スクロールコンテナ	css/style.css	230
+sect	── 新規統一クラス（4種） ──	css/style.css	241
+sect	Primary: 最重要アクション	css/style.css	270
+sect	Secondary: サブアクション	css/style.css	283
+sect	Ghost: 軽いアクション（最小高36px）	css/style.css	297
+sect	Danger: 削除・リセットなど不可逆操作	css/style.css	312
+sect	── 既存クラス → 新規クラスへのエイリアス（後方互換） ──	css/style.css	325
+sect	既存のHTMLを変更せずに新規スタイルを適用する	css/style.css	326
+sect	btn-small: Ghost相当 + 最小高さ保証	css/style.css	389
+sect	preset-btn: Secondary相当	css/style.css	417
+sect	無効化状態（共通）	css/style.css	440
+sect	全フォーム要素に44px最小高さ + タッチ最適化	css/style.css	452
+sect	.input クラス: DESIGN.md § Forms 標準入力欄	css/style.css	484
+sect	padding は フォーム共通ルール（--space-2 --space-3）を継承	css/style.css	523
+sect	バックグラウンド読み込みインジケーター	css/style.css	787
+sect	データなしメッセージ	css/style.css	835
+sect	min-height:44px / padding は共通ルールを維持	css/style.css	915
+sect	── スマホ用ボタンサイズ（DESIGN.md § Touch Button Sizing） ──	css/style.css	918
+sect	高優先度: Primary / Danger → 72px	css/style.css	919
+sect	中優先度: Secondary → 60px	css/style.css	926
+sect	低優先度: Ghost / icon-btn → 44px	css/style.css	931
+sect	後方互換エイリアスにも同じ優先度を適用	css/style.css	938
+sect	btn-reset / modal-btn（非primary） → Secondary相当（中優先度）	css/style.css	947
+sect	btn-small → Ghost相当（低優先度）	css/style.css	953
+sect	ボタングループのギャップ補助クラス	css/style.css	958
+sect	タブレット以下: 3列	css/style.css	1092
+sect	スマホ: 2列	css/style.css	1099
+sect	初期は非表示（hidden 属性でも制御するが、アニメのため opacity も使う）	css/style.css	1134
+sect	ハンバーガー → ✕ アニメーション（モーダルオープン時）	css/style.css	1162
+sect	初期位置: 画面下に隠れている	css/style.css	1209
+sect	最大高さ: 画面の55%	css/style.css	1214
+sect	ドラッグハンドル	css/style.css	1226
+sect	ヘッダー	css/style.css	1236
+sect	ナビゲーショングリッド	css/style.css	1273
+sect	スマホ: 3列	css/style.css	1331
+sect	PC広幅: 7列	css/style.css	1352
 sect	━━━ ゾーンカラー（aim.css / analysis.css 共通） ━━━	css/theme.css	16
 sect	━━━ 機能色（カード・テキスト用背景 rgba） ━━━	css/theme.css	23
 sect	aim-chip 凹みランク色	css/theme.css	24

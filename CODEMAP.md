@@ -1,6 +1,6 @@
 # CODEMAP — 軽量コード地図（自動生成・手編集禁止）
 
-生成: 2026-12-15 13:08 JST / `python3 tools/gen_codemap.py`
+生成: 2026-12-15 16:07 JST / `python3 tools/gen_codemap.py`
 
 ## 使い方（AIも人間もまずここを読む）
 
@@ -26,13 +26,13 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `js/daily.js` | 2367 | ~31,743 | ⛔全読み禁止 |
 | `js/utils.js` | 2209 | ~24,200 | ⛔全読み禁止 |
 | `js/analysis.js` | 1229 | ~20,796 | ⛔全読み禁止 |
-| `ARCHITECTURE.md` | 484 | ~17,376 | ⚠️部分のみ |
 | `js/island.js` | 1275 | ~17,263 | ⚠️部分のみ |
+| `ARCHITECTURE.md` | 473 | ~16,029 | ⚠️部分のみ |
 | `js/promotion.js` | 997 | ~14,546 | ⚠️部分のみ |
 | `css/components.css` | 1722 | ~13,465 | ⚠️部分のみ |
 | `js/calendar.js` | 973 | ~12,118 | ⚠️部分のみ |
 | `js/machinebadge.js` | 722 | ~11,426 | ⚠️部分のみ |
-| `css/style.css` | 1386 | ~11,065 | ⚠️部分のみ |
+| `css/style.css` | 1370 | ~10,898 | ⚠️部分のみ |
 | `js/hstag.js` | 849 | ~10,729 | ⚠️部分のみ |
 | `events.json` | 1050 | ~10,552 | ⚠️部分のみ |
 | `css/daily.css` | 1206 | ~9,889 | ⚠️部分のみ |
@@ -153,7 +153,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 - `css/machinebadge.css` 422行/~3,491tok （セレクタ63個）
 - `css/memo.css` 205行/~2,485tok （セレクタ66個）
 - `css/promotion.css` 382行/~3,537tok （セレクタ92個）
-- `css/style.css` 1386行/~11,065tok （セレクタ136個）
+- `css/style.css` 1370行/~10,898tok （セレクタ136個）
 - `css/theme.css` 132行/~1,624tok （セレクタ0個）
 
 ---
