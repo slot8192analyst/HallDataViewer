@@ -1229,16 +1229,25 @@ var AimSheet = (function() {
             if (!isPlaced(payload.machine)) {
                 state.placement[payload.machine] = targetZone;
             }
+            // 元のグループでの配置位置を保持する（バッジを分けても自動で下がらないように）
+            // 並び順が未保存のグループは、変更前の表示順を先に確定させる
+            ZONES.concat([{ id: UNPLACED }]).forEach(function(z) {
+                if ((!state.order[z.id] || state.order[z.id].indexOf(payload.machine) === -1) && itemsForMachineInZone(payload.machine, z.id).length > 0) {
+                    state.order[z.id] = machinesInZone(z.id);
+                }
+            });
             state.perUnit[chipKey(payload.machine, payload.kubi)] = targetZone;
-            reorderInZone(targetZone, payload.machine, beforeMachine);
+            reorderInZone(targetZone, payload.machine, beforeMachine, true);
             saveState();
             renderBoard();
         }
     }
 
-    function reorderInZone(zoneId, machine, beforeMachine) {
+    // keepOtherZones=true: 機種内の一部チップだけ移す場合。他グループでの配置位置は維持する
+    function reorderInZone(zoneId, machine, beforeMachine, keepOtherZones) {
         ZONES.concat([{ id: UNPLACED }]).forEach(function(z) {
             if (!state.order[z.id]) return;
+            if (keepOtherZones && z.id !== zoneId) return;
             state.order[z.id] = state.order[z.id].filter(function(m) { return m !== machine; });
         });
         if (!state.order[zoneId]) state.order[zoneId] = machinesInZone(zoneId).filter(function(m) { return m !== machine; });
