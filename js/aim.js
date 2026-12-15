@@ -1897,7 +1897,7 @@ var AimSheet = (function() {
     //     ・700,769
     //   ・上に書いた機種ほどグループ内の優先度が高い（= order[zone] の並び順）
     //   ・ボードの配置は変更しない。テキストの内容で配置した「想定」のシート画像を作ってコピーする。
-    //   ・💀バッジの有無は問わない（当日データにある台なら何でも書ける。バッジがあれば💀付きで表示）
+    //   ・💀バッジの有無は問わない（当日データにある台なら何でも書ける）。バッジは行の左から 💀1, 💀2, … と付ける
     //   ・同じ機種の台は、グループごとに1行にまとめる
     //   ・解釈できない行／データに無い台などは issues に溜め、ポップアップで確認する
 
@@ -1923,15 +1923,17 @@ var AimSheet = (function() {
         });
     }
 
-    function copyTextTemplate() {
+    // ta: テンプレートをコピーできなかった場合に書き込む入力欄（省略時は狙い台タブの入力欄）
+    function copyTextTemplate(ta) {
         var tpl = buildTextTemplate();
         copyTextToClipboard(tpl).then(function() {
             toast('📋 テンプレートをコピーしました。入力欄に貼り付けて台番号を書いてください');
         }).catch(function() {
             // コピーできない環境では入力欄に直接入れる
-            var ta = document.getElementById('aimTextInput');
+            if (!ta || !ta.tagName) ta = document.getElementById('aimTextInput');
             if (ta && !ta.value.trim()) {
                 ta.value = tpl;
+                ta.dispatchEvent(new Event('input'));
                 toast('コピーできなかったため、入力欄にテンプレートを入れました', true);
             } else {
                 toast('コピーに失敗しました', true);
@@ -1946,39 +1948,39 @@ var AimSheet = (function() {
         return s.replace(/[ー−‐‑‒–—―〜~]/g, '-').trim();
     }
 
-    // 台番号 → { num, machine, kubi }。当日データの全台が対象（バッジの有無は問わない）。
-    //   kubi は💀バッジが付いている台だけ数値、無ければ null。先頭ゼロ違いも同一視する。
+    // 台番号 → { num, machine }。データにある全台が対象（💀バッジの有無は問わない）。
+    //   先頭ゼロ違いも同一視する。
     function unitLookupKey(num) {
         var n = String(num).trim();
         return /^\d+$/.test(n) ? String(parseInt(n, 10)) : n;
     }
 
-    function buildUnitInfoMap() {
+    function unitInfoMapFromRows(rows) {
         var map = {};
-        var src = dataFileOf(currentFile);
-        var rows = (src && dataCache && dataCache[src]) ? dataCache[src] : [];
-        rows.forEach(function(r) {
-            var num = String(r['台番号'] === undefined ? '' : r['台番号']).trim();
+        (rows || []).forEach(function(r) {
+            var num = String(r['台番号'] === undefined || r['台番号'] === null ? '' : r['台番号']).trim();
             if (!num) return;
-            map[unitLookupKey(num)] = { num: num, machine: r['機種名'] || '', kubi: null };
-        });
-        Object.keys(builtRaw).forEach(function(m) {
-            builtRaw[m].forEach(function(it) {
-                var info = map[unitLookupKey(it.num)];
-                if (info) info.kubi = it.kubi;
-            });
+            map[unitLookupKey(num)] = { num: num, machine: r['機種名'] || '' };
         });
         return map;
     }
 
-    function parseTextSheet(text) {
+    // 狙い台タブ: 作成タブのTARGET日のデータ
+    function currentDataRows() {
+        var src = dataFileOf(currentFile);
+        return (src && dataCache && dataCache[src]) ? dataCache[src] : [];
+    }
+
+    // 💀バッジは「その行で左から何番目に書いたか」で決める（左から 💀1, 💀2, 💀3 …。KUBI_RANKS の範囲まで）。
+    //   実データのバッジは使わない＝バッジが付いていない台でも💀を付けられる。
+    function parseTextSheet(text, unitMap) {
         var res = { zones: {}, issues: [], total: 0 };
         ZONES.forEach(function(z) { res.zones[z.id] = []; });
 
         var labelToZone = {};
         ZONES.forEach(function(z) { labelToZone[normalizeTextLine(z.label)] = z.id; });
 
-        var unitMap = buildUnitInfoMap();
+        unitMap = unitMap || unitInfoMapFromRows(currentDataRows());
         var seen = {};           // 台番号 → 最初に書かれた {label, line}
         var curZone = null;      // 現在の見出しのゾーンID（null=未指定 or 不明な見出し）
         var curLabel = '';
@@ -2025,7 +2027,7 @@ var AimSheet = (function() {
             }
             if (headingState === 'bad') return;   // 見出し側で警告済み
 
-            tokens.forEach(function(tok) {
+            tokens.forEach(function(tok, ti) {
                 if (!/^\d+$/.test(tok)) {
                     issue(lineNo, '「' + tok + '」は台番号として読めません（数字のみ。スキップします）');
                     return;
@@ -2041,7 +2043,8 @@ var AimSheet = (function() {
                     return;
                 }
                 seen[key] = { label: curLabel, line: lineNo };
-                res.zones[curZone].push({ num: unit.num, machine: unit.machine, kubi: unit.kubi, line: lineNo });
+                var kubi = (ti < KUBI_RANKS.length) ? KUBI_RANKS[ti] : null;   // 6番目以降はバッジ無し
+                res.zones[curZone].push({ num: unit.num, machine: unit.machine, kubi: kubi, line: lineNo });
                 res.total++;
             });
         });
@@ -2107,43 +2110,124 @@ var AimSheet = (function() {
         return '<ul class="aim-modal-issues">' + items + '</ul>';
     }
 
-    function runTextExport() {
-        var btn = document.getElementById('aimTextExportBtn');
-        if (btn && btn.disabled) return;
-        var ta = document.getElementById('aimTextInput');
-        var text = ta ? ta.value : '';
-        if (!text.trim()) { toast('テキストが入力されていません', true); return; }
-        if (!Object.keys(buildUnitInfoMap()).length) {
-            toast('このTARGET日の台データを読み込めていません。TARGETを確認してください', true);
-            return;
-        }
-
-        var parsed = parseTextSheet(text);
-
+    // 解析結果の確認フロー: 有効な台が無い／不備がある → ポップアップ、問題なし → そのまま proceed。
+    function handleParsed(parsed, proceedLabel, proceed) {
         if (parsed.total === 0) {
             showAimModal({
-                title: '⚠️ 出力できる台がありません',
+                title: '⚠️ 使える台がありません',
                 bodyHtml: '<p>テキストから有効な台番号を1つも読み取れませんでした。</p>'
                     + (parsed.issues.length ? issuesHtml(parsed.issues) : '<p>グループ見出し（1-50 など）の下に「・720,721」のように書いてください。</p>'),
                 buttons: [{ label: '戻って修正', cls: 'btn-apply' }]
             });
             return;
         }
-
         if (parsed.issues.length) {
             showAimModal({
                 title: '⚠️ 確認が必要な入力があります（' + parsed.issues.length + '件）',
-                bodyHtml: '<p>次の箇所は読み込めませんでした。それ以外の <b>' + parsed.total + '台</b> でシート画像を作れます。</p>'
+                bodyHtml: '<p>次の箇所は読み込めませんでした。それ以外の <b>' + parsed.total + '台</b> で続けられます。</p>'
                     + issuesHtml(parsed.issues),
                 buttons: [
                     { label: '戻って修正', cls: 'btn-reset' },
-                    { label: 'スキップして画像をコピー', cls: 'btn-apply', onClick: function() { exportParsedImage(parsed); } }
+                    { label: 'スキップして' + proceedLabel, cls: 'btn-apply', onClick: proceed }
                 ]
             });
             return;
         }
+        proceed();
+    }
 
-        exportParsedImage(parsed);
+    function runTextExport() {
+        var btn = document.getElementById('aimTextExportBtn');
+        if (btn && btn.disabled) return;
+        var ta = document.getElementById('aimTextInput');
+        var text = ta ? ta.value : '';
+        if (!text.trim()) { toast('テキストが入力されていません', true); return; }
+        var map = unitInfoMapFromRows(currentDataRows());
+        if (!Object.keys(map).length) {
+            toast('このTARGET日の台データを読み込めていません。TARGETを確認してください', true);
+            return;
+        }
+        var parsed = parseTextSheet(text, map);
+        handleParsed(parsed, '画像をコピー', function() { exportParsedImage(parsed); });
+    }
+
+    // ---- 島図など他タブ向け: テキスト → 狙い台 ----
+    //   targets: 台番号(数字のみ) → { machine, kubi, zone, cumVal:null }（computeTargets と同じ形）
+    function targetsFromParsed(parsed) {
+        var targets = {};
+        ZONES.forEach(function(z) {
+            parsed.zones[z.id].forEach(function(u) {
+                var n = String(u.num).replace(/\D/g, '');
+                if (!n) return;
+                targets[n] = { machine: u.machine, kubi: u.kubi, zone: z.id, cumVal: null };
+            });
+        });
+        return { targets: targets, total: parsed.total, issues: parsed.issues };
+    }
+
+    // rows: その日の台データ行（台番号 / 機種名）。ポップアップを出さず結果だけ返す。
+    function parseTextTargets(text, rows) {
+        return targetsFromParsed(parseTextSheet(text, unitInfoMapFromRows(rows)));
+    }
+
+    // ---- テキスト入力ダイアログ（島図の「📝 テキスト」から呼ぶ）----
+    //   opts: { title, noteHtml, initialText, applyLabel, getRows(), onDraft(text), onApply(result, text) }
+    function closeTextDialog() {
+        var ov = document.getElementById('aimTextDialogOverlay');
+        if (ov) {
+            if (ov._onKey) document.removeEventListener('keydown', ov._onKey, true);
+            if (ov.parentNode) ov.parentNode.removeChild(ov);
+        }
+    }
+
+    function openTextDialog(opts) {
+        closeTextDialog();
+        var ov = document.createElement('div');
+        ov.className = 'aim-modal-overlay';
+        ov.id = 'aimTextDialogOverlay';
+        ov.innerHTML = '<div class="aim-modal" role="dialog" aria-modal="true">'
+            + '<h3 class="aim-modal-title">' + escapeHtml(opts.title || '📝 テキストで入力') + '</h3>'
+            + '<div class="aim-modal-body">'
+            +   '<p class="aim-modal-note">' + (opts.noteHtml || '') + '</p>'
+            +   '<div class="aim-text-actions"><button type="button" class="aim-btn btn-small" data-act="tpl">📋 テンプレートをコピー</button></div>'
+            +   '<textarea class="aim-text-input" rows="12" spellcheck="false" placeholder="' + escapeAttr(buildTextTemplate()) + '"></textarea>'
+            + '</div>'
+            + '<div class="aim-modal-actions">'
+            +   '<button type="button" class="aim-btn btn-reset" data-act="close">閉じる</button>'
+            +   '<button type="button" class="aim-btn btn-apply" data-act="apply">' + escapeHtml(opts.applyLabel || '反映') + '</button>'
+            + '</div></div>';
+        var ta = ov.querySelector('textarea');
+        ta.value = opts.initialText || '';
+        ta.addEventListener('input', function() { if (opts.onDraft) opts.onDraft(ta.value); });
+
+        ov.addEventListener('click', function(e) {
+            var b = e.target.closest('button[data-act]');
+            if (!b) return;   // 背景タップでは閉じない（入力中の誤操作防止）
+            var act = b.getAttribute('data-act');
+            if (act === 'close') { closeTextDialog(); return; }
+            if (act === 'tpl') { copyTextTemplate(ta); return; }
+            if (act === 'apply') {
+                var text = ta.value;
+                if (!text.trim()) { toast('テキストが入力されていません', true); return; }
+                var rows = opts.getRows ? opts.getRows() : [];
+                var map = unitInfoMapFromRows(rows);
+                if (!Object.keys(map).length) { toast('この日の台データを読み込めていません', true); return; }
+                var parsed = parseTextSheet(text, map);
+                handleParsed(parsed, opts.applyLabel || '反映', function() {
+                    closeTextDialog();
+                    if (opts.onApply) opts.onApply(targetsFromParsed(parsed), text);
+                });
+            }
+        });
+        // Esc: 確認ポップアップが開いていればそちらだけ閉じる（そちらは既存の keydown が処理）
+        ov._onKey = function(e) {
+            if (e.key !== 'Escape') return;
+            if (document.getElementById('aimModalOverlay')) return;
+            closeTextDialog();
+        };
+        document.addEventListener('keydown', ov._onKey, true);
+        document.body.appendChild(ov);
+        ta.focus();
     }
 
     function toggleTextPanel() {
@@ -2213,7 +2297,7 @@ var AimSheet = (function() {
         bind('aimResetBtn', resetPlacement);
         bind('aimSettingsToggle', toggleSettingsPanel);
         bind('aimTextToggle', toggleTextPanel);
-        bind('aimTextTemplateBtn', copyTextTemplate);
+        bind('aimTextTemplateBtn', function() { copyTextTemplate(); });
         bind('aimTextExportBtn', runTextExport);
         bind('aimTextClearBtn', function() {
             var ta = document.getElementById('aimTextInput');
@@ -2365,6 +2449,7 @@ var AimSheet = (function() {
     return {
         setupEvents: setupEvents, render: render, open: open, close: close, copyImage: copyImage,
         listCloudSheets: listCloudSheets, fetchCloudSheet: fetchCloudSheet,
-        computeTargets: computeTargets, getZones: getZones
+        computeTargets: computeTargets, getZones: getZones,
+        parseTextTargets: parseTextTargets, openTextDialog: openTextDialog
     };
 })();

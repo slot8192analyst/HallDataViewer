@@ -420,6 +420,8 @@ button.aim-btn { border: 1px solid var(--border-light); }
 .aim-export-kubi-1 { background: rgba(239, 68, 68, 0.28);  border: 1px solid rgba(239, 68, 68, 0.6); }
 .aim-export-kubi-2 { background: rgba(245, 158, 11, 0.26); border: 1px solid rgba(245, 158, 11, 0.6); }
 .aim-export-kubi-3 { background: rgba(59, 130, 246, 0.24); border: 1px solid rgba(59, 130, 246, 0.6); }
+.aim-export-kubi-4 { background: rgba(139, 92, 246, 0.24); border: 1px solid rgba(139, 92, 246, 0.6); }
+.aim-export-kubi-5 { background: rgba(20, 184, 166, 0.24); border: 1px solid rgba(20, 184, 166, 0.6); }
 .aim-export-empty { font-size: var(--font-size-md); color: var(--text-muted); padding: var(--space-2) var(--space-3); }
 
 /* ============ 6. ページヘッダ / タブ / 日付ピッカー ============ */

@@ -20,10 +20,12 @@ var IslandMap = (function() {
         aimSheetCache: {},      // author → シート data
         aimTargets: {},         // 台番号(数字) → { machine, kubi, zone, cumVal }
         aimStatus: '',          // '' | 'loading' | 'error' | 'nosheet' | 'noaim'
-        aimToken: 0             // 非同期の取り違え防止
+        aimToken: 0,            // 非同期の取り違え防止
+        aimText: ''             // テキスト入力モード（空=シート選択モード）。入力した台番号と💀順位を島図に反映
     };
 
     var AIM_AUTHOR_KEY = 'islandAimSheetAuthor';
+    var AIM_TEXT_DRAFT_KEY = 'islandAimTextDraft';   // テキスト入力欄の下書き（モードは保持しない）
 
     // 狙いモードのゾーン配色（theme.css の --color-zone-* と同じ。明度計算のため16進で持つ）
     var AIM_ZONE_COLORS = {
@@ -302,6 +304,15 @@ var IslandMap = (function() {
         state.aimTargets = {};
         state.aimStatus = '';
 
+        // テキスト入力モード: シートもバッジ計算も使わず、書かれた台番号・左からの💀順位をそのまま反映する。
+        //   表示日を変えても同じテキストで再解析する（台番号→機種は表示中の日のデータで引く）。
+        if (state.aimText && aimAvailable() && typeof AimSheet.parseTextTargets === 'function') {
+            var trows = Object.keys(state.unitDataMap).map(function(k) { return state.unitDataMap[k]; });
+            var tres = AimSheet.parseTextTargets(state.aimText, trows);
+            state.aimTargets = tres.targets;
+            if (Object.keys(tres.targets).length === 0) state.aimStatus = 'noaim';
+            return;
+        }
         if (!aimAvailable() || typeof MachineBadge === 'undefined') { state.aimStatus = 'error'; return; }
         if (!state.aimAuthor) { state.aimStatus = 'nosheet'; return; }
 
@@ -334,6 +345,39 @@ var IslandMap = (function() {
         state.aimTargets = targets;
         if (Object.keys(targets).length === 0) state.aimStatus = 'noaim';
     }
+
+    // 「📝 テキスト」: 台番号を直接入力して狙い表示にする（シートを使わない）
+    function openAimTextDialog() {
+        if (!aimAvailable() || typeof AimSheet.openTextDialog !== 'function') return;
+        var draft = '';
+        try { draft = localStorage.getItem(AIM_TEXT_DRAFT_KEY) || ''; } catch (e) {}
+        AimSheet.openTextDialog({
+            title: '📝 テキストで狙い台を入力',
+            noteHtml: 'グループ見出し（1-50 / 51-100 / 101-200 / 201-）の下に、台番号をカンマ区切りで書きます。'
+                + '<br>各行の<b>左から 💀1・💀2・💀3…</b> のバッジが付きます。💀バッジが付いていない台も指定できます。'
+                + '<br>表示中の日の台データにある台番号が対象です。',
+            initialText: state.aimText || draft,
+            applyLabel: '島図に反映',
+            getRows: function() {
+                return Object.keys(state.unitDataMap).map(function(k) { return state.unitDataMap[k]; });
+            },
+            onDraft: function(text) {
+                try { localStorage.setItem(AIM_TEXT_DRAFT_KEY, text); } catch (e) {}
+            },
+            onApply: function(result, text) {
+                state.aimText = text;
+                try { localStorage.setItem(AIM_TEXT_DRAFT_KEY, text); } catch (e) {}
+                // シート選択は外す（テキストが優先）
+                state.aimAuthor = '';
+                try { localStorage.removeItem(AIM_AUTHOR_KEY); } catch (e) {}
+                renderAimSheetSelect();
+                refreshAimMode();
+            }
+        });
+    }
+
+    // テキストモードを抜ける（シートを選んだとき）
+    function clearAimText() { state.aimText = ''; }
 
     function aimZoneLabel(zoneId) {
         var zs = aimAvailable() ? AimSheet.getZones() : [];
@@ -638,6 +682,9 @@ var IslandMap = (function() {
 
     function renderAimLegend() {
         if (state.aimStatus === 'loading') return '<span class="legend-hint">狙い目シートを読み込み中...</span>';
+        if (state.aimText && state.aimStatus === 'noaim') {
+            return '<span class="legend-hint">📝 テキストの台番号がこの日のデータに見つかりません（📝で入力を見直してください）</span>';
+        }
         if (state.aimStatus === 'nosheet') return '<span class="legend-hint">🎯 上のセレクトから狙い目シートを選んでください</span>';
         if (state.aimStatus === 'error') return '<span class="legend-hint">⚠️ 狙い目シートを読み込めませんでした（🔄で再試行）</span>';
 
@@ -649,9 +696,13 @@ var IslandMap = (function() {
         if (state.aimStatus === 'noaim') {
             html += '<span class="legend-hint">この日はシートの条件に該当する台がありません</span>';
         } else {
-            var baseText = isCurrentVirtual() ? '前日（最新実データ日）までの実績で判定'
-                : '前日までの実績で判定';
-            html += '<span class="legend-hint">🎯 ' + n + '台／色は入場順ゾーン・💀は凹み順位／' + baseText + '</span>';
+            if (state.aimText) {
+                html += '<span class="legend-hint">📝 テキスト入力: ' + n + '台／色は入場順ゾーン・💀は行の左からの順（シートに切り替えるには上のセレクトから選択）</span>';
+            } else {
+                var baseText = isCurrentVirtual() ? '前日（最新実データ日）までの実績で判定'
+                    : '前日までの実績で判定';
+                html += '<span class="legend-hint">🎯 ' + n + '台／色は入場順ゾーン・💀は凹み順位／' + baseText + '</span>';
+            }
         }
         return html;
     }
@@ -784,7 +835,7 @@ var IslandMap = (function() {
         }
 
         var html = '<div class="island-unit' + dataClass + '" data-unit="' + unitStr + '" style="' + style + '">';
-        if (aimInfo) html += '<span class="unit-aim-mark">💀' + aimInfo.kubi + '</span>';
+        if (aimInfo && aimInfo.kubi) html += '<span class="unit-aim-mark">💀' + aimInfo.kubi + '</span>';
         html += '<div class="unit-number">' + unitStr + '</div>';
         html += '<div class="unit-machine">' + machineName + '</div>';
         if (subText) {
@@ -1046,7 +1097,8 @@ var IslandMap = (function() {
         if (!t) return '';
         var cum = (t.cumVal !== null && t.cumVal !== undefined)
             ? '（累積 ' + (t.cumVal >= 0 ? '+' : '') + t.cumVal.toLocaleString() + '枚）' : '';
-        return renderDetailRow('🎯 狙い', escapeText(aimZoneLabel(t.zone)) + ' ／ 💀凹み' + t.kubi + '位' + escapeText(cum));
+        var kubiText = t.kubi ? ' ／ 💀' + (state.aimText ? '' : '凹み') + t.kubi + (state.aimText ? '' : '位') : '';
+        return renderDetailRow('🎯 狙い', escapeText(aimZoneLabel(t.zone)) + kubiText + escapeText(cum));
     }
 
     function renderDetailRow(label, value) {
@@ -1154,6 +1206,7 @@ var IslandMap = (function() {
         var aimSel = document.getElementById('islandAimSheetSelect');
         if (aimSel) {
             aimSel.addEventListener('change', function() {
+                if (this.value) clearAimText();   // シートを選んだらテキストモードを抜ける
                 state.aimAuthor = this.value;
                 try { localStorage.setItem(AIM_AUTHOR_KEY, state.aimAuthor); } catch (e) {}
                 // シートを選んだら、そのTARGET日へ表示日を自動で合わせる（日付が変わるなら表示全体を再描画）
@@ -1166,6 +1219,8 @@ var IslandMap = (function() {
                 }
             });
         }
+        var aimTextBtn = document.getElementById('islandAimTextBtn');
+        if (aimTextBtn) aimTextBtn.addEventListener('click', openAimTextDialog);
         var aimReload = document.getElementById('islandAimReloadBtn');
         if (aimReload) {
             aimReload.addEventListener('click', function() {

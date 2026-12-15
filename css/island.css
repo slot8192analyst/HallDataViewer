@@ -630,6 +630,17 @@
     cursor: pointer;
 }
 .island-aim-reload-btn:hover { background: var(--primary-dark); border-color: var(--primary-color); }
+.island-aim-text-btn {
+    padding: 8px 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+    cursor: pointer;
+}
+.island-aim-text-btn:hover { background: var(--primary-dark); border-color: var(--primary-color); }
 
 /* 該当しない台は沈めて、狙い台だけを浮き上がらせる */
 .island-unit.isl-aim-dim {
