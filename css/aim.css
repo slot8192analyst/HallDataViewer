@@ -416,6 +416,7 @@ button.aim-btn { border: 1px solid var(--border-light); }
     letter-spacing: 0.5px;
     white-space: nowrap;
 }
+.aim-export-kubi-0 { background: rgba(156, 163, 175, 0.18); border: 1px solid rgba(156, 163, 175, 0.5); }
 .aim-export-kubi-1 { background: rgba(239, 68, 68, 0.28);  border: 1px solid rgba(239, 68, 68, 0.6); }
 .aim-export-kubi-2 { background: rgba(245, 158, 11, 0.26); border: 1px solid rgba(245, 158, 11, 0.6); }
 .aim-export-kubi-3 { background: rgba(59, 130, 246, 0.24); border: 1px solid rgba(59, 130, 246, 0.6); }
@@ -488,9 +489,11 @@ button.aim-btn { border: 1px solid var(--border-light); }
 }
 .aim-btn-spinner.is-on,
 #aimCloudSaveBtn.is-saving .aim-btn-spinner,
-#aimExportImageBtn.is-busy .aim-btn-spinner { display: inline-block; }
+#aimExportImageBtn.is-busy .aim-btn-spinner,
+#aimTextExportBtn.is-busy .aim-btn-spinner { display: inline-block; }
 #aimCloudSaveBtn:disabled,
-#aimExportImageBtn:disabled { opacity: 0.7; cursor: progress; }
+#aimExportImageBtn:disabled,
+#aimTextExportBtn:disabled { opacity: 0.7; cursor: progress; }
 @keyframes aim-spin { to { transform: rotate(360deg); } }
 
 /* 画面上部から降りてくる通知 */

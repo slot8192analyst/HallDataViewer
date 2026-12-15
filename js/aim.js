@@ -1298,7 +1298,28 @@ var AimSheet = (function() {
 
     // ========== 画像出力（3ゾーンのみ。未配置は含めない） ==========
 
-    function buildExportListEl() {
+    // 現在のボード（配置・除外・並び順）から出力用レイアウトを作る。
+    //   layout = { zoneId: [ { machine, units: [ { num, kubi } ] } ] }
+    function layoutFromState() {
+        var layout = {};
+        ZONES.forEach(function(zone) {
+            layout[zone.id] = [];
+            machinesInZone(zone.id).forEach(function(machine) {
+                var items = itemsForMachineInZone(machine, zone.id).filter(function(it) {
+                    return !state.excluded[chipKey(machine, it.kubi)];
+                });
+                if (!items.length) return;
+                layout[zone.id].push({
+                    machine: machine,
+                    units: items.map(function(it) { return { num: it.num, kubi: it.kubi }; })
+                });
+            });
+        });
+        return layout;
+    }
+
+    function buildExportListEl(layout) {
+        layout = layout || layoutFromState();
         var wrap = document.createElement('div');
         wrap.className = 'aim-export-list';
         var dateLabel = currentFile && typeof formatDate === 'function' ? formatDate(currentFile) : (currentFile || '-');
@@ -1309,8 +1330,8 @@ var AimSheet = (function() {
         var base = '前日基準';
         var col  = (typeof MachineBadge !== 'undefined') ? MachineBadge.getTargetColumn() : '差枚';
         
-        var hasCustomDays = Object.keys(state.daysByMachine).some(function(m) {
-            return state.placement[m] !== undefined && builtRaw[m] !== undefined;
+        var hasCustomDays = ZONES.some(function(z) {
+            return (layout[z.id] || []).some(function(row) { return !!state.daysByMachine[row.machine]; });
         });
 
         // 実際に集計に使った日の範囲（getLastWindowInfo）。windowFiles は新しい順。
@@ -1342,31 +1363,27 @@ var AimSheet = (function() {
         wrap.appendChild(head);
 
         ZONES.forEach(function(zone) {
-            var machines = machinesInZone(zone.id);
+            var rows = layout[zone.id] || [];
             var section = document.createElement('div');
             section.className = 'aim-export-section aim-export-' + zone.id;
             var zoneHead = document.createElement('div');
             zoneHead.className = 'aim-export-zone-label';
             zoneHead.textContent = zone.label;
             section.appendChild(zoneHead);
-            var anyRow = false;
-            machines.forEach(function(machine) {
-                var items = itemsForMachineInZone(machine, zone.id).filter(function(it) {
-                    return !state.excluded[chipKey(machine, it.kubi)];
-                });
-                if (items.length === 0) return;
-                anyRow = true;
+            var anyRow = rows.length > 0;
+            rows.forEach(function(r) {
                 var row = document.createElement('div');
                 row.className = 'aim-export-row';
                 var name = document.createElement('span');
                 name.className = 'aim-export-name';
-                name.textContent = shortNameOf(machine)
-                    + (state.daysByMachine[machine] ? '（' + state.daysByMachine[machine] + '日）' : '');
+                name.textContent = shortNameOf(r.machine)
+                    + (state.daysByMachine[r.machine] ? '（' + state.daysByMachine[r.machine] + '日）' : '');
                 row.appendChild(name);
-                items.forEach(function(it) {
+                r.units.forEach(function(u) {
                     var unit = document.createElement('span');
-                    unit.className = 'aim-export-unit aim-export-kubi-' + it.kubi;
-                    unit.textContent = kubiMedal(it.kubi) + ' ' + it.num;
+                    var hasKubi = u.kubi !== null && u.kubi !== undefined;
+                    unit.className = 'aim-export-unit aim-export-kubi-' + (hasKubi ? u.kubi : 0);
+                    unit.textContent = (hasKubi ? kubiMedal(u.kubi) + ' ' : '') + u.num;
                     row.appendChild(unit);
                 });
                 section.appendChild(row);
@@ -1382,7 +1399,7 @@ var AimSheet = (function() {
     }
 
     // 1枚画像（PNG Blob）を生成して返す Promise。
-    function renderExportBlob() {
+    function renderExportBlob(layout) {
         return new Promise(function(resolve, reject) {
             if (typeof html2canvas === 'undefined') { reject(new Error('html2canvas 未読込')); return; }
 
@@ -1395,7 +1412,7 @@ var AimSheet = (function() {
             holder.style.pointerEvents = 'none';
             holder.style.zIndex = '-1';
 
-            var listEl = buildExportListEl();
+            var listEl = buildExportListEl(layout);
             holder.appendChild(listEl);
             document.body.appendChild(holder);
 
@@ -1441,14 +1458,16 @@ var AimSheet = (function() {
     // 1枚画像を生成してクリップボードへコピー（LINE等にそのまま貼り付け可能）。
     // Safari はユーザー操作の直後でないとコピーできないため、ClipboardItem に Promise<Blob> を渡して
     // 「クリック → 生成中 → コピー」を1つの操作として扱う。
-    function copyImage() {
-        var btn = document.getElementById('aimExportImageBtn');
+    //   layout 省略 = 現在のボード。テキスト出力は btnId='aimTextExportBtn' と layout を渡す。
+    function copyImage(layout, btnId) {
+        if (layout && typeof layout.preventDefault === 'function') layout = null;   // クリックイベントが渡された場合
+        var btn = document.getElementById(btnId || 'aimExportImageBtn');
         if (btn && btn.disabled) return;   // 連打防止
         if (btn) { btn.disabled = true; btn.classList.add('is-busy'); }
         var done = function() { if (btn) { btn.disabled = false; btn.classList.remove('is-busy'); } };
 
         var canCopy = !!(navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined');
-        var blobPromise = renderExportBlob();
+        var blobPromise = renderExportBlob(layout);
 
         if (!canCopy) {
             blobPromise.then(function(blob) {
@@ -1877,9 +1896,10 @@ var AimSheet = (function() {
     //     51-100
     //     ・700,769
     //   ・上に書いた機種ほどグループ内の優先度が高い（= order[zone] の並び順）
-    //   ・同じ機種の台を複数グループに分けて書ける（先に出たグループが機種の基準ゾーン、他は perUnit）
-    //   ・書かれなかった同機種の💀台は「狙わない（excluded）」にする
-    //   ・解釈できない行／バッジの無い台などは issues に溜め、ポップアップで確認する
+    //   ・ボードの配置は変更しない。テキストの内容で配置した「想定」のシート画像を作ってコピーする。
+    //   ・💀バッジの有無は問わない（当日データにある台なら何でも書ける。バッジがあれば💀付きで表示）
+    //   ・同じ機種の台は、グループごとに1行にまとめる
+    //   ・解釈できない行／データに無い台などは issues に溜め、ポップアップで確認する
 
     function buildTextTemplate() {
         return ZONES.map(function(z) { return z.label + '\n・'; }).join('\n') + '\n';
@@ -1926,29 +1946,29 @@ var AimSheet = (function() {
         return s.replace(/[ー−‐‑‒–—―〜~]/g, '-').trim();
     }
 
-    // 台番号 → 💀バッジ付きの台（builtRaw）。先頭ゼロ違いも同一視する。
+    // 台番号 → { num, machine, kubi }。当日データの全台が対象（バッジの有無は問わない）。
+    //   kubi は💀バッジが付いている台だけ数値、無ければ null。先頭ゼロ違いも同一視する。
     function unitLookupKey(num) {
         var n = String(num).trim();
         return /^\d+$/.test(n) ? String(parseInt(n, 10)) : n;
     }
 
-    function buildBadgedUnitMap() {
+    function buildUnitInfoMap() {
         var map = {};
-        Object.keys(builtRaw).forEach(function(m) {
-            builtRaw[m].forEach(function(it) { map[unitLookupKey(it.num)] = it; });
-        });
-        return map;
-    }
-
-    // データ上は存在するがバッジが無い台の機種名（見つからなければ null）
-    function machineOfUnitInData(num) {
         var src = dataFileOf(currentFile);
         var rows = (src && dataCache && dataCache[src]) ? dataCache[src] : [];
-        var key = unitLookupKey(num);
-        for (var i = 0; i < rows.length; i++) {
-            if (unitLookupKey(rows[i]['台番号']) === key) return rows[i]['機種名'] || '';
-        }
-        return null;
+        rows.forEach(function(r) {
+            var num = String(r['台番号'] === undefined ? '' : r['台番号']).trim();
+            if (!num) return;
+            map[unitLookupKey(num)] = { num: num, machine: r['機種名'] || '', kubi: null };
+        });
+        Object.keys(builtRaw).forEach(function(m) {
+            builtRaw[m].forEach(function(it) {
+                var info = map[unitLookupKey(it.num)];
+                if (info) info.kubi = it.kubi;
+            });
+        });
+        return map;
     }
 
     function parseTextSheet(text) {
@@ -1958,7 +1978,7 @@ var AimSheet = (function() {
         var labelToZone = {};
         ZONES.forEach(function(z) { labelToZone[normalizeTextLine(z.label)] = z.id; });
 
-        var unitMap = buildBadgedUnitMap();
+        var unitMap = buildUnitInfoMap();
         var seen = {};           // 台番号 → 最初に書かれた {label, line}
         var curZone = null;      // 現在の見出しのゾーンID（null=未指定 or 不明な見出し）
         var curLabel = '';
@@ -2017,10 +2037,7 @@ var AimSheet = (function() {
                 }
                 var unit = unitMap[key];
                 if (!unit) {
-                    var m = machineOfUnitInData(tok);
-                    issue(lineNo, m === null
-                        ? tok + ' はこの日のデータに存在しない台番号です（スキップします）'
-                        : tok + '（' + shortNameOf(m) + '）は現在のTARGETで💀バッジが付いていない台です（スキップします）');
+                    issue(lineNo, tok + ' はこの日のデータに存在しない台番号です（スキップします）');
                     return;
                 }
                 seen[key] = { label: curLabel, line: lineNo };
@@ -2031,44 +2048,24 @@ var AimSheet = (function() {
         return res;
     }
 
-    // 解析結果でシートを置き換える（機種ごとの凹み日数・標準日数は維持）
-    function applyTextSheet(parsed) {
-        var placement = {}, perUnit = {}, excluded = {}, order = {};
-        var listed = {};
+    // 解析結果 → 出力レイアウト。同じグループ内は機種ごとに1行にまとめ、書いた順（上ほど優先）を保つ。
+    function layoutFromParsed(parsed) {
+        var layout = {};
         ZONES.forEach(function(z) {
-            order[z.id] = [];
+            var rows = [], byMachine = {};
             parsed.zones[z.id].forEach(function(u) {
-                var ck = chipKey(u.machine, u.kubi);
-                listed[ck] = true;
-                if (placement[u.machine] === undefined) placement[u.machine] = z.id;
-                else if (placement[u.machine] !== z.id) perUnit[ck] = z.id;
-                if (order[z.id].indexOf(u.machine) === -1) order[z.id].push(u.machine);
+                var row = byMachine[u.machine];
+                if (!row) { row = { machine: u.machine, units: [] }; byMachine[u.machine] = row; rows.push(row); }
+                row.units.push({ num: u.num, kubi: u.kubi });
             });
+            layout[z.id] = rows;
         });
+        return layout;
+    }
 
-        // 書かれた機種のうち、書かれなかった💀台は「狙わない」
-        var grayed = 0;
-        Object.keys(placement).forEach(function(m) {
-            (builtRaw[m] || []).forEach(function(it) {
-                var ck = chipKey(m, it.kubi);
-                if (!listed[ck]) { excluded[ck] = true; grayed++; }
-            });
-        });
-
-        state.placement = placement;
-        state.perUnit = perUnit;
-        state.excluded = excluded;
-        state.order = order;
-        saveState();
-        renderBoard();
-
-        var counts = ZONES.map(function(z) { return z.label + ': ' + parsed.zones[z.id].length + '台'; }).join(' / ');
-        toast('✅ シートを出力しました（' + counts + '）' + (grayed ? ' ／ 未記入の' + grayed + '台はグレーアウト' : ''));
-
-        var panel = document.getElementById('aimTextPanel');
-        if (panel && panel.classList.contains('open')) toggleTextPanel();
-        var board = document.getElementById('aimBoard');
-        if (board && board.scrollIntoView) board.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // 「テキストの配置にした想定」のシート画像をコピーする（ボードの配置は変更しない）
+    function exportParsedImage(parsed) {
+        copyImage(layoutFromParsed(parsed), 'aimTextExportBtn');
     }
 
     // ---- 確認ポップアップ ----
@@ -2111,17 +2108,17 @@ var AimSheet = (function() {
     }
 
     function runTextExport() {
+        var btn = document.getElementById('aimTextExportBtn');
+        if (btn && btn.disabled) return;
         var ta = document.getElementById('aimTextInput');
         var text = ta ? ta.value : '';
         if (!text.trim()) { toast('テキストが入力されていません', true); return; }
-        if (!Object.keys(builtRaw).length) {
-            toast('このTARGET日には💀バッジが付いた台がありません。TARGETや凹み設定を確認してください', true);
+        if (!Object.keys(buildUnitInfoMap()).length) {
+            toast('このTARGET日の台データを読み込めていません。TARGETを確認してください', true);
             return;
         }
 
         var parsed = parseTextSheet(text);
-        var hasExisting = Object.keys(state.placement).length > 0;
-        var overwriteNote = hasExisting ? '<p class="aim-modal-note">※ 出力すると現在のシート配置は置き換わります。</p>' : '';
 
         if (parsed.total === 0) {
             showAimModal({
@@ -2136,18 +2133,17 @@ var AimSheet = (function() {
         if (parsed.issues.length) {
             showAimModal({
                 title: '⚠️ 確認が必要な入力があります（' + parsed.issues.length + '件）',
-                bodyHtml: '<p>次の箇所は読み込めませんでした。それ以外の <b>' + parsed.total + '台</b> でシートを出力できます。</p>'
-                    + issuesHtml(parsed.issues) + overwriteNote,
+                bodyHtml: '<p>次の箇所は読み込めませんでした。それ以外の <b>' + parsed.total + '台</b> でシート画像を作れます。</p>'
+                    + issuesHtml(parsed.issues),
                 buttons: [
                     { label: '戻って修正', cls: 'btn-reset' },
-                    { label: 'スキップして出力', cls: 'btn-apply', onClick: function() { applyTextSheet(parsed); } }
+                    { label: 'スキップして画像をコピー', cls: 'btn-apply', onClick: function() { exportParsedImage(parsed); } }
                 ]
             });
             return;
         }
 
-        if (hasExisting && !confirm('現在のシート配置を、テキストの内容（' + parsed.total + '台）で置き換えますか?')) return;
-        applyTextSheet(parsed);
+        exportParsedImage(parsed);
     }
 
     function toggleTextPanel() {
@@ -2213,7 +2209,7 @@ var AimSheet = (function() {
         loadState();
 
         var bind = function(id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
-        bind('aimExportImageBtn', copyImage);
+        bind('aimExportImageBtn', function() { copyImage(); });
         bind('aimResetBtn', resetPlacement);
         bind('aimSettingsToggle', toggleSettingsPanel);
         bind('aimTextToggle', toggleTextPanel);

@@ -27,7 +27,7 @@
         </div>
         <button class="aim-btn btn-apply" id="aimExportImageBtn" type="button"><span class="aim-btn-spinner" aria-hidden="true"></span><span class="aim-btn-label">🖼️ 画像をコピー</span></button>
         <button class="aim-btn btn-small" id="aimSettingsToggle" aria-expanded="false" aria-controls="aimSettingsPanel">⚙️ 凹み設定</button>
-        <button class="aim-btn btn-small" id="aimTextToggle" type="button" aria-expanded="false" aria-controls="aimTextPanel">📝 テキストで出力</button>
+        <button class="aim-btn btn-small" id="aimTextToggle" type="button" aria-expanded="false" aria-controls="aimTextPanel">📝 テキストで画像出力</button>
         <button class="aim-btn btn-reset" id="aimResetBtn">↺ 初期配置</button>
         <span class="aim-meta" id="aimMeta"></span>
     </div>
@@ -57,9 +57,9 @@
             <p class="aim-settings-note">
                 グループ見出し（1-50 / 51-100 / 101-200 / 201-）の下に、<b>台番号をカンマ区切り</b>で書きます。
                 上に書いた機種ほど、グループ内で優先度が高くなります。<br>
-                ・現在のTARGET日で💀バッジが付いている台だけが対象です（それ以外はポップアップで知らせてスキップします）<br>
-                ・同じ機種のうち書かなかった台は「狙わない（グレーアウト）」になります<br>
-                ・出力すると、現在の配置（機種ごとの凹み日数は除く）は置き換わります
+                ・💀バッジが付いていない台も書けます（その日のデータにある台番号ならOK）<br>
+                ・下のボードの配置は変わりません。テキストの内容で配置した想定のシート画像をコピーします<br>
+                ・同じ機種の台は、グループごとに1行にまとめて表示します
             </p>
             <div class="aim-text-actions">
                 <button class="aim-btn btn-small" id="aimTextTemplateBtn" type="button">📋 テンプレートをコピー</button>
@@ -67,7 +67,7 @@
             <textarea id="aimTextInput" class="aim-text-input" rows="12" spellcheck="false"
                 placeholder="1-50&#10;・720,721&#10;・1021,1022,1026&#10;51-100&#10;・700,769&#10;101-200&#10;・&#10;201-&#10;・"></textarea>
             <div class="aim-text-actions">
-                <button class="aim-btn btn-apply" id="aimTextExportBtn" type="button">✅ シートを出力</button>
+                <button class="aim-btn btn-apply" id="aimTextExportBtn" type="button"><span class="aim-btn-spinner" aria-hidden="true"></span><span class="aim-btn-label">🖼️ シート画像をコピー</span></button>
                 <button class="aim-btn btn-small" id="aimTextClearBtn" type="button">🧹 入力欄をクリア</button>
             </div>
         </section>
