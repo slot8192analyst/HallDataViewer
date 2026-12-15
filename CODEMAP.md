@@ -1,6 +1,6 @@
 # CODEMAP — 軽量コード地図（自動生成・手編集禁止）
 
-生成: 2026-12-15 10:52 JST / `python3 tools/gen_codemap.py`
+生成: 2026-12-15 11:04 JST / `python3 tools/gen_codemap.py`
 
 ## 使い方（AIも人間もまずここを読む）
 
@@ -22,8 +22,8 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 
 | ファイル | 行 | tok | 判定 |
 |---|--:|--:|:--:|
+| `js/aim.js` | 2374 | ~36,031 | ⛔全読み禁止 |
 | `js/daily.js` | 2367 | ~31,743 | ⛔全読み禁止 |
-| `js/aim.js` | 2077 | ~31,328 | ⛔全読み禁止 |
 | `js/utils.js` | 2209 | ~24,200 | ⛔全読み禁止 |
 | `js/analysis.js` | 1229 | ~20,796 | ⛔全読み禁止 |
 | `ARCHITECTURE.md` | 484 | ~17,376 | ⚠️部分のみ |
@@ -36,8 +36,8 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `js/hstag.js` | 849 | ~10,729 | ⚠️部分のみ |
 | `events.json` | 1050 | ~10,552 | ⚠️部分のみ |
 | `css/daily.css` | 1206 | ~9,889 | ⚠️部分のみ |
+| `css/aim.css` | 784 | ~8,426 | ⚠️部分のみ |
 | `css/analysis.css` | 909 | ~7,795 | ✅ |
-| `css/aim.css` | 700 | ~7,701 | ✅ |
 | `css/calendar.css` | 1027 | ~6,884 | ✅ |
 | `js/data.js` | 560 | ~6,357 | ✅ |
 | `js/memo.js` | 428 | ~5,708 | ✅ |
@@ -51,13 +51,13 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `js/board.js` | 229 | ~3,420 | ✅ |
 | `index.html` | 193 | ~3,268 | ✅ |
 | `partials/analysis.html` | 194 | ~2,892 | ✅ |
+| `partials/aim.html` | 117 | ~2,598 | ✅ |
 | `css/memo.css` | 205 | ~2,485 | ✅ |
 | `js/floating-nav.js` | 213 | ~2,455 | ✅ |
 | `js/preset.js` | 202 | ~2,428 | ✅ |
 | `partials/daily.html` | 161 | ~2,406 | ✅ |
 | `js/chart.js` | 190 | ~2,358 | ✅ |
 | `js/config.js` | 166 | ~1,939 | ✅ |
-| `partials/aim.html` | 92 | ~1,914 | ✅ |
 | `css/theme.css` | 132 | ~1,624 | ✅ |
 | `js/app.js` | 121 | ~1,313 | ✅ |
 | `js/bottomsheet.js` | 97 | ~1,179 | ✅ |
@@ -80,8 +80,8 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 
 ## 2. js/ の構成（関数の位置は `tools/find.sh` で引く）
 
-**`js/aim.js`** 2077行/~31,328tok ⛔ 関数123個
-　L1 狙い台ページ（AimSheet） / L117 状態 / L207 ストレージ（ローカル） / L238 クラウド（D1 / Workers） / L445 基準日の解決 / データロード / L513 作成: データ構築 / L585 区分振り分け（共通） / L645 作成: 描画 / L725 設定パネル（凹み設定 + 機種ごとの凹み日数） / L961 ドラッグ統合 / L1146 カードのタップメニュー / L1214 ドロップ確定 / L1272 チップ除外トグル / L1299 画像出力（3ゾーンのみ。未配置は含めない） …他7件
+**`js/aim.js`** 2374行/~36,031tok ⛔ 関数139個
+　L1 狙い台ページ（AimSheet） / L117 状態 / L207 ストレージ（ローカル） / L238 クラウド（D1 / Workers） / L445 基準日の解決 / データロード / L513 作成: データ構築 / L585 区分振り分け（共通） / L645 作成: 描画 / L725 設定パネル（凹み設定 + 機種ごとの凹み日数） / L961 ドラッグ統合 / L1146 カードのタップメニュー / L1214 ドロップ確定 / L1272 チップ除外トグル / L1299 画像出力（3ゾーンのみ。未配置は含めない） …他8件
 
 **`js/analysis.js`** 1229行/~20,796tok ⛔ 関数77個 — 公開 `window.trendDisplayData`
 　L1 データトレンドタブ（パフォーマンス最適化版） / L25 パフォーマンス: キャッシュ管理 / L51 データ列の設定 / L149 位置フィルター / L175 日付イベント情報 / L203 日付フィルター関連 / L295 フィルターパネル / L385 日付選択モーダル / L427 機種フィルター / L443 列表示・グラフ設定 / L481 メインデータ読み込み（3段階キャッシュ） / L588 Stage 1: 生データ収集 / L646 Stage 2: 集計 / L752 フィルター・ソート …他10件
@@ -144,7 +144,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 
 ## 3. css/ 一覧（セレクタ位置は `tools/find.sh .クラス名`）
 
-- `css/aim.css` 700行/~7,701tok （セレクタ194個）
+- `css/aim.css` 784行/~8,426tok （セレクタ206個）
 - `css/analysis.css` 909行/~7,795tok （セレクタ174個）
 - `css/calendar.css` 1027行/~6,884tok （セレクタ178個）
 - `css/components.css` 1722行/~13,465tok （セレクタ237個）
@@ -161,7 +161,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 ## 4. partials/ 一覧（id の位置は `tools/find.sh '#myId'`）
 
 - `index.html` 193行/~3,268tok （id 21個）
-- `partials/aim.html` 92行/~1,914tok （id 24個）
+- `partials/aim.html` 117行/~2,598tok （id 30個）
 - `partials/analysis.html` 194行/~2,892tok （id 41個）
 - `partials/calendar.html` 50行/~808tok （id 8個）
 - `partials/daily.html` 161行/~2,406tok （id 48個）

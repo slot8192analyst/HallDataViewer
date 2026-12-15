@@ -110,18 +110,34 @@ func	render	js/aim.js	1845
 func	open	js/aim.js	1861
 func	close	js/aim.js	1862
 func	resetPlacement	js/aim.js	1864
-func	gotoFile	js/aim.js	1877
-func	syncDateNav	js/aim.js	1888
-func	syncAuthorInput	js/aim.js	1912
-func	setupEvents	js/aim.js	1919
-func	bind	js/aim.js	1925
-func	escapeHtml	js/aim.js	1991
-func	escapeAttr	js/aim.js	1995
-func	cssEsc	js/aim.js	1999
-func	listCloudSheets	js/aim.js	2007
-func	fetchCloudSheet	js/aim.js	2014
-func	computeTargets	js/aim.js	2034
-func	getZones	js/aim.js	2070
+func	buildTextTemplate	js/aim.js	1884
+func	copyTextToClipboard	js/aim.js	1888
+func	copyTextTemplate	js/aim.js	1906
+func	normalizeTextLine	js/aim.js	1923
+func	unitLookupKey	js/aim.js	1930
+func	buildBadgedUnitMap	js/aim.js	1935
+func	machineOfUnitInData	js/aim.js	1944
+func	parseTextSheet	js/aim.js	1954
+func	issue	js/aim.js	1968
+func	applyTextSheet	js/aim.js	2035
+func	closeAimModal	js/aim.js	2075
+func	showAimModal	js/aim.js	2080
+func	issuesHtml	js/aim.js	2104
+func	runTextExport	js/aim.js	2113
+func	toggleTextPanel	js/aim.js	2153
+func	gotoFile	js/aim.js	2167
+func	syncDateNav	js/aim.js	2178
+func	syncAuthorInput	js/aim.js	2202
+func	setupEvents	js/aim.js	2209
+func	bind	js/aim.js	2215
+func	bind	js/aim.js	2222
+func	escapeHtml	js/aim.js	2288
+func	escapeAttr	js/aim.js	2292
+func	cssEsc	js/aim.js	2296
+func	listCloudSheets	js/aim.js	2304
+func	fetchCloudSheet	js/aim.js	2311
+func	computeTargets	js/aim.js	2331
+func	getZones	js/aim.js	2367
 sect	狙い台ページ（AimSheet）	js/aim.js	1
 sect	状態	js/aim.js	117
 sect	ストレージ（ローカル）	js/aim.js	207
@@ -139,10 +155,11 @@ sect	画像出力（3ゾーンのみ。未配置は含めない）	js/aim.js	129
 sect	振り返り（答え合わせ）	js/aim.js	1501
 sect	タブ切替	js/aim.js	1799
 sect	ページ表示（作成ビュー）	js/aim.js	1824
-sect	日付ナビ	js/aim.js	1872
-sect	イベント登録	js/aim.js	1917
-sect	ヘルパ	js/aim.js	1989
-sect	公開: 他タブ（島図の「狙い」モード）からシートを使うための窓口	js/aim.js	2004
+sect	テキストからシート出力	js/aim.js	1872
+sect	日付ナビ	js/aim.js	2162
+sect	イベント登録	js/aim.js	2207
+sect	ヘルパ	js/aim.js	2286
+sect	公開: 他タブ（島図の「狙い」モード）からシートを使うための窓口	js/aim.js	2301
 func	invalidateCache	js/analysis.js	41
 func	makeCacheKey	js/analysis.js	47
 func	format	js/analysis.js	58
@@ -1128,6 +1145,18 @@ css	.aim-hit-badge	css/aim.css	671
 css	.hit	css/aim.css	671
 css	.aim-hit-badge	css/aim.css	672
 css	.miss	css/aim.css	672
+css	.aim-text-input	css/aim.css	682
+css	.aim-text-actions	css/aim.css	697
+css	.aim-modal-overlay	css/aim.css	704
+css	.aim-modal	css/aim.css	714
+css	.aim-modal-title	css/aim.css	725
+css	.aim-modal-body	css/aim.css	731
+css	.aim-modal-body	css/aim.css	737
+css	.aim-modal-note	css/aim.css	738
+css	.aim-modal-issues	css/aim.css	739
+css	.aim-modal-issues	css/aim.css	744
+css	.aim-modal-line	css/aim.css	748
+css	.aim-modal-actions	css/aim.css	756
 sect	1. ツールバー / ヒント / 設定パネル	css/aim.css	14
 sect	min-height / border-radius / font-size を統一クラスと揃える	css/aim.css	36
 sect	② 機種ごとの凹み日数ボード（標準 + 1〜7日 の8列）	css/aim.css	81
@@ -1150,8 +1179,10 @@ sect	シート一覧（トグルで開く。各行: 開く / 🗑で削除）	cs
 sect	7. 振り返りビュー	css/aim.css	587
 sect	8. レスポンシブ	css/aim.css	674
 sect	禁止BP修正: 720px → 768px	css/aim.css	676
-sect	.aim-btn: btn-apply（Primary相当）と組み合わせる場合は高優先度サイズに	css/aim.css	690
-sect	btn-small と組み合わせる場合は低優先度サイズに	css/aim.css	696
+sect	テキストからシート出力パネル	css/aim.css	681
+sect	確認ポップアップ（テキスト出力の不備一覧など）	css/aim.css	703
+sect	.aim-btn: btn-apply（Primary相当）と組み合わせる場合は高優先度サイズに	css/aim.css	774
+sect	btn-small と組み合わせる場合は低優先度サイズに	css/aim.css	780
 css	.table-wrapper	css/analysis.css	8
 css	.has-scrollbar	css/analysis.css	8
 css	.table-wrapper	css/analysis.css	13
@@ -2610,20 +2641,26 @@ id	#aimSheetMenuBtn	partials/aim.html	25
 id	#aimSheetMenuPanel	partials/aim.html	26
 id	#aimExportImageBtn	partials/aim.html	28
 id	#aimSettingsToggle	partials/aim.html	29
-id	#aimResetBtn	partials/aim.html	30
-id	#aimMeta	partials/aim.html	31
-id	#aimSettingsPanel	partials/aim.html	37
-id	#aimBadgeSettings	partials/aim.html	41
-id	#aimDaysBoard	partials/aim.html	47
-id	#aimEmptyGuide	partials/aim.html	52
-id	#aimBoard	partials/aim.html	57
-id	#aimReviewView	partials/aim.html	63
-id	#aimReviewSheetSelect	partials/aim.html	68
-id	#aimReviewReloadBtn	partials/aim.html	71
-id	#aimReviewDateSelect	partials/aim.html	75
-id	#aimReviewDateLabel	partials/aim.html	76
-id	#aimReviewSummary	partials/aim.html	88
-id	#aimReviewBody	partials/aim.html	91
+id	#aimTextToggle	partials/aim.html	30
+id	#aimResetBtn	partials/aim.html	31
+id	#aimMeta	partials/aim.html	32
+id	#aimSettingsPanel	partials/aim.html	38
+id	#aimBadgeSettings	partials/aim.html	42
+id	#aimDaysBoard	partials/aim.html	48
+id	#aimTextPanel	partials/aim.html	54
+id	#aimTextTemplateBtn	partials/aim.html	65
+id	#aimTextInput	partials/aim.html	67
+id	#aimTextExportBtn	partials/aim.html	70
+id	#aimTextClearBtn	partials/aim.html	71
+id	#aimEmptyGuide	partials/aim.html	77
+id	#aimBoard	partials/aim.html	82
+id	#aimReviewView	partials/aim.html	88
+id	#aimReviewSheetSelect	partials/aim.html	93
+id	#aimReviewReloadBtn	partials/aim.html	96
+id	#aimReviewDateSelect	partials/aim.html	100
+id	#aimReviewDateLabel	partials/aim.html	101
+id	#aimReviewSummary	partials/aim.html	113
+id	#aimReviewBody	partials/aim.html	116
 id	#analysisTabAggregate	partials/analysis.html	7
 id	#openTrendCalendar	partials/analysis.html	12
 id	#trendPeriodLabel	partials/analysis.html	13

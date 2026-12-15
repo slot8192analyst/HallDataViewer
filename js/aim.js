@@ -433,8 +433,8 @@ var AimSheet = (function() {
         if (isSheetMenuOpen()) closeSheetMenu(); else openSheetMenu();
     }
 
-    function toast(msg) {
-        if (typeof showCopyToast === 'function') { showCopyToast(msg); return; }
+    function toast(msg, isError) {
+        if (typeof showCopyToast === 'function') { showCopyToast(msg, isError); return; }
         var meta = document.getElementById('aimMeta');
         if (meta) {
             meta.textContent = msg;
@@ -1869,6 +1869,296 @@ var AimSheet = (function() {
         renderBoard();   // 全機種が未配置エリアに並ぶ
     }
 
+    // ========== テキストからシート出力 ==========
+    //   書式:
+    //     1-50            ← グループ見出し（ZONES の label と同じ）
+    //     ・720,721       ← 台番号をカンマ区切り（1行=1機種のイメージ。複数行OK）
+    //     ・1021,1022
+    //     51-100
+    //     ・700,769
+    //   ・上に書いた機種ほどグループ内の優先度が高い（= order[zone] の並び順）
+    //   ・同じ機種の台を複数グループに分けて書ける（先に出たグループが機種の基準ゾーン、他は perUnit）
+    //   ・書かれなかった同機種の💀台は「狙わない（excluded）」にする
+    //   ・解釈できない行／バッジの無い台などは issues に溜め、ポップアップで確認する
+
+    function buildTextTemplate() {
+        return ZONES.map(function(z) { return z.label + '\n・'; }).join('\n') + '\n';
+    }
+
+    function copyTextToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(text);
+        }
+        return new Promise(function(resolve, reject) {
+            try {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+                document.body.appendChild(ta);
+                ta.select();
+                var ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                if (ok) resolve(); else reject(new Error('copy failed'));
+            } catch (e) { reject(e); }
+        });
+    }
+
+    function copyTextTemplate() {
+        var tpl = buildTextTemplate();
+        copyTextToClipboard(tpl).then(function() {
+            toast('📋 テンプレートをコピーしました。入力欄に貼り付けて台番号を書いてください');
+        }).catch(function() {
+            // コピーできない環境では入力欄に直接入れる
+            var ta = document.getElementById('aimTextInput');
+            if (ta && !ta.value.trim()) {
+                ta.value = tpl;
+                toast('コピーできなかったため、入力欄にテンプレートを入れました', true);
+            } else {
+                toast('コピーに失敗しました', true);
+            }
+        });
+    }
+
+    // 全角→半角・各種ハイフンの統一
+    function normalizeTextLine(s) {
+        s = String(s || '');
+        try { s = s.normalize('NFKC'); } catch (e) {}
+        return s.replace(/[ー−‐‑‒–—―〜~]/g, '-').trim();
+    }
+
+    // 台番号 → 💀バッジ付きの台（builtRaw）。先頭ゼロ違いも同一視する。
+    function unitLookupKey(num) {
+        var n = String(num).trim();
+        return /^\d+$/.test(n) ? String(parseInt(n, 10)) : n;
+    }
+
+    function buildBadgedUnitMap() {
+        var map = {};
+        Object.keys(builtRaw).forEach(function(m) {
+            builtRaw[m].forEach(function(it) { map[unitLookupKey(it.num)] = it; });
+        });
+        return map;
+    }
+
+    // データ上は存在するがバッジが無い台の機種名（見つからなければ null）
+    function machineOfUnitInData(num) {
+        var src = dataFileOf(currentFile);
+        var rows = (src && dataCache && dataCache[src]) ? dataCache[src] : [];
+        var key = unitLookupKey(num);
+        for (var i = 0; i < rows.length; i++) {
+            if (unitLookupKey(rows[i]['台番号']) === key) return rows[i]['機種名'] || '';
+        }
+        return null;
+    }
+
+    function parseTextSheet(text) {
+        var res = { zones: {}, issues: [], total: 0 };
+        ZONES.forEach(function(z) { res.zones[z.id] = []; });
+
+        var labelToZone = {};
+        ZONES.forEach(function(z) { labelToZone[normalizeTextLine(z.label)] = z.id; });
+
+        var unitMap = buildBadgedUnitMap();
+        var seen = {};           // 台番号 → 最初に書かれた {label, line}
+        var curZone = null;      // 現在の見出しのゾーンID（null=未指定 or 不明な見出し）
+        var curLabel = '';
+        var headingState = 'none';   // none=見出し前 / ok / bad
+        var lines = String(text).split(/\r\n|\r|\n/);
+
+        function issue(lineNo, msg) { res.issues.push({ line: lineNo, msg: msg }); }
+
+        lines.forEach(function(raw, idx) {
+            var lineNo = idx + 1;
+            var line = normalizeTextLine(raw);
+            if (!line) return;
+
+            var bullet = /^[・•●◦*]+/.test(line);
+            var body = bullet ? line.replace(/^[・•●◦*]+\s*/, '') : line;
+
+            // 見出し行（箇条書きではなく「数字-数字」「数字-」の形）
+            if (!bullet) {
+                var hm = line.match(/^[【\[(]?\s*(\d+)\s*-\s*(\d*)\s*[】\])]?\s*[:：]?$/);
+                if (hm) {
+                    var label = hm[1] + '-' + hm[2];
+                    if (labelToZone[label]) {
+                        curZone = labelToZone[label]; curLabel = label; headingState = 'ok';
+                    } else {
+                        curZone = null; headingState = 'bad';
+                        issue(lineNo, '「' + raw.trim() + '」は対応していないグループ見出しです（使えるのは '
+                            + ZONES.map(function(z) { return z.label; }).join(' / ') + '）。この下の台番号は読み込みません');
+                    }
+                    return;
+                }
+                // 「・」無しで台番号だけ書かれた行も許容
+                if (!/^[\d,\s、]+$/.test(line)) {
+                    issue(lineNo, '「' + raw.trim() + '」は解釈できない行です（グループ見出し、または「・台番号,台番号」の形で書いてください）');
+                    return;
+                }
+            }
+
+            var tokens = body.split(/[,、\s]+/).filter(function(t) { return t !== ''; });
+            if (!tokens.length) return;   // 「・」だけの行は空欄扱い
+
+            if (headingState === 'none') {
+                issue(lineNo, 'グループ見出しより前にある行です（「' + raw.trim() + '」は読み込みません）');
+                return;
+            }
+            if (headingState === 'bad') return;   // 見出し側で警告済み
+
+            tokens.forEach(function(tok) {
+                if (!/^\d+$/.test(tok)) {
+                    issue(lineNo, '「' + tok + '」は台番号として読めません（数字のみ。スキップします）');
+                    return;
+                }
+                var key = unitLookupKey(tok);
+                if (seen[key]) {
+                    issue(lineNo, tok + ' は ' + seen[key].label + '（' + seen[key].line + '行目）にも書かれています。先に書かれた方を採用します');
+                    return;
+                }
+                var unit = unitMap[key];
+                if (!unit) {
+                    var m = machineOfUnitInData(tok);
+                    issue(lineNo, m === null
+                        ? tok + ' はこの日のデータに存在しない台番号です（スキップします）'
+                        : tok + '（' + shortNameOf(m) + '）は現在のTARGETで💀バッジが付いていない台です（スキップします）');
+                    return;
+                }
+                seen[key] = { label: curLabel, line: lineNo };
+                res.zones[curZone].push({ num: unit.num, machine: unit.machine, kubi: unit.kubi, line: lineNo });
+                res.total++;
+            });
+        });
+        return res;
+    }
+
+    // 解析結果でシートを置き換える（機種ごとの凹み日数・標準日数は維持）
+    function applyTextSheet(parsed) {
+        var placement = {}, perUnit = {}, excluded = {}, order = {};
+        var listed = {};
+        ZONES.forEach(function(z) {
+            order[z.id] = [];
+            parsed.zones[z.id].forEach(function(u) {
+                var ck = chipKey(u.machine, u.kubi);
+                listed[ck] = true;
+                if (placement[u.machine] === undefined) placement[u.machine] = z.id;
+                else if (placement[u.machine] !== z.id) perUnit[ck] = z.id;
+                if (order[z.id].indexOf(u.machine) === -1) order[z.id].push(u.machine);
+            });
+        });
+
+        // 書かれた機種のうち、書かれなかった💀台は「狙わない」
+        var grayed = 0;
+        Object.keys(placement).forEach(function(m) {
+            (builtRaw[m] || []).forEach(function(it) {
+                var ck = chipKey(m, it.kubi);
+                if (!listed[ck]) { excluded[ck] = true; grayed++; }
+            });
+        });
+
+        state.placement = placement;
+        state.perUnit = perUnit;
+        state.excluded = excluded;
+        state.order = order;
+        saveState();
+        renderBoard();
+
+        var counts = ZONES.map(function(z) { return z.label + ': ' + parsed.zones[z.id].length + '台'; }).join(' / ');
+        toast('✅ シートを出力しました（' + counts + '）' + (grayed ? ' ／ 未記入の' + grayed + '台はグレーアウト' : ''));
+
+        var panel = document.getElementById('aimTextPanel');
+        if (panel && panel.classList.contains('open')) toggleTextPanel();
+        var board = document.getElementById('aimBoard');
+        if (board && board.scrollIntoView) board.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // ---- 確認ポップアップ ----
+    function closeAimModal() {
+        var ov = document.getElementById('aimModalOverlay');
+        if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+
+    function showAimModal(opts) {
+        closeAimModal();
+        var ov = document.createElement('div');
+        ov.className = 'aim-modal-overlay';
+        ov.id = 'aimModalOverlay';
+        var btns = opts.buttons.map(function(b, i) {
+            return '<button type="button" class="aim-btn ' + b.cls + '" data-idx="' + i + '">' + escapeHtml(b.label) + '</button>';
+        }).join('');
+        ov.innerHTML = '<div class="aim-modal" role="dialog" aria-modal="true">'
+            + '<h3 class="aim-modal-title">' + escapeHtml(opts.title) + '</h3>'
+            + '<div class="aim-modal-body">' + opts.bodyHtml + '</div>'
+            + '<div class="aim-modal-actions">' + btns + '</div>'
+            + '</div>';
+        ov.addEventListener('click', function(e) {
+            if (e.target === ov) { closeAimModal(); return; }
+            var b = e.target.closest('button[data-idx]');
+            if (!b) return;
+            var fn = opts.buttons[parseInt(b.getAttribute('data-idx'), 10)].onClick;
+            closeAimModal();
+            if (fn) fn();
+        });
+        document.body.appendChild(ov);
+    }
+
+    function issuesHtml(issues) {
+        var MAX = 50;
+        var items = issues.slice(0, MAX).map(function(it) {
+            return '<li><span class="aim-modal-line">' + it.line + '行目</span>' + escapeHtml(it.msg) + '</li>';
+        }).join('');
+        if (issues.length > MAX) items += '<li>…ほか ' + (issues.length - MAX) + ' 件</li>';
+        return '<ul class="aim-modal-issues">' + items + '</ul>';
+    }
+
+    function runTextExport() {
+        var ta = document.getElementById('aimTextInput');
+        var text = ta ? ta.value : '';
+        if (!text.trim()) { toast('テキストが入力されていません', true); return; }
+        if (!Object.keys(builtRaw).length) {
+            toast('このTARGET日には💀バッジが付いた台がありません。TARGETや凹み設定を確認してください', true);
+            return;
+        }
+
+        var parsed = parseTextSheet(text);
+        var hasExisting = Object.keys(state.placement).length > 0;
+        var overwriteNote = hasExisting ? '<p class="aim-modal-note">※ 出力すると現在のシート配置は置き換わります。</p>' : '';
+
+        if (parsed.total === 0) {
+            showAimModal({
+                title: '⚠️ 出力できる台がありません',
+                bodyHtml: '<p>テキストから有効な台番号を1つも読み取れませんでした。</p>'
+                    + (parsed.issues.length ? issuesHtml(parsed.issues) : '<p>グループ見出し（1-50 など）の下に「・720,721」のように書いてください。</p>'),
+                buttons: [{ label: '戻って修正', cls: 'btn-apply' }]
+            });
+            return;
+        }
+
+        if (parsed.issues.length) {
+            showAimModal({
+                title: '⚠️ 確認が必要な入力があります（' + parsed.issues.length + '件）',
+                bodyHtml: '<p>次の箇所は読み込めませんでした。それ以外の <b>' + parsed.total + '台</b> でシートを出力できます。</p>'
+                    + issuesHtml(parsed.issues) + overwriteNote,
+                buttons: [
+                    { label: '戻って修正', cls: 'btn-reset' },
+                    { label: 'スキップして出力', cls: 'btn-apply', onClick: function() { applyTextSheet(parsed); } }
+                ]
+            });
+            return;
+        }
+
+        if (hasExisting && !confirm('現在のシート配置を、テキストの内容（' + parsed.total + '台）で置き換えますか?')) return;
+        applyTextSheet(parsed);
+    }
+
+    function toggleTextPanel() {
+        var panel = document.getElementById('aimTextPanel');
+        if (!panel) return;
+        var open = panel.classList.toggle('open');
+        var btn = document.getElementById('aimTextToggle');
+        if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+
     // ========== 日付ナビ ==========
 
     // date input の値（YYYY-MM-DD）を受けてTARGETを移動。
@@ -1926,6 +2216,13 @@ var AimSheet = (function() {
         bind('aimExportImageBtn', copyImage);
         bind('aimResetBtn', resetPlacement);
         bind('aimSettingsToggle', toggleSettingsPanel);
+        bind('aimTextToggle', toggleTextPanel);
+        bind('aimTextTemplateBtn', copyTextTemplate);
+        bind('aimTextExportBtn', runTextExport);
+        bind('aimTextClearBtn', function() {
+            var ta = document.getElementById('aimTextInput');
+            if (ta) { ta.value = ''; ta.focus(); }
+        });
         bind('aimCloudSaveBtn', cloudSave);
         bind('aimSheetMenuBtn', toggleSheetMenu);
 
@@ -1982,7 +2279,7 @@ var AimSheet = (function() {
         }
 
         document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') { closeCardMenu(); closeSheetMenu(); }
+            if (e.key === 'Escape') { closeCardMenu(); closeSheetMenu(); closeAimModal(); }
         });
     }
 
