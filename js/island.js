@@ -60,8 +60,58 @@ var IslandMap = (function() {
     // 表示対象ファイル（日別タブと同じく、メモ用の仮想最新日を先頭に含む）
     // ===================
 
+    // 島図は「最新実データ日の翌日 〜 今日+1年」まで毎日ぶんの仮想日（メモ用）を先頭側に足す。
+    // 未来日も選べ、台の差枚等は空・台一覧は最新実データ日を流用（buildVirtualRows）。
+    // 実データが入った日は実ファイルに自動で切り替わる（仮想日は「最新実データ日より後」だけ）。
+    var FUTURE_HORIZON_DAYS = 365;
+    var _filesCache = null;
+    var _filesCacheSig = '';
+
+    function todayDateKey() {
+        var d = new Date();
+        return d.getFullYear() + '_' + pad2(d.getMonth() + 1) + '_' + pad2(d.getDate());
+    }
+
     function getFiles() {
-        return (typeof getDisplayFiles === 'function') ? getDisplayFiles() : sortFilesByDate(CSV_FILES, true);
+        var real = sortFilesByDate(CSV_FILES, true);
+        var canVirtual = real.length > 0 && typeof getDateKeyFromFilename === 'function'
+            && typeof addOneDayToDateKey === 'function' && typeof VIRTUAL_FILE_PREFIX === 'string';
+        if (!canVirtual) return (typeof getDisplayFiles === 'function') ? getDisplayFiles() : real;
+
+        var latestKey = getDateKeyFromFilename(real[0]);
+        if (!latestKey) return real;
+        var today = todayDateKey();
+        var sig = real.length + '|' + latestKey + '|' + today;
+        if (_filesCache && _filesCacheSig === sig) return _filesCache;
+
+        // 起点（今日と最新実データ日の遅い方）から FUTURE_HORIZON_DAYS 日先まで
+        var endKey = today > latestKey ? today : latestKey;
+        for (var i = 0; i < FUTURE_HORIZON_DAYS; i++) endKey = addOneDayToDateKey(endKey);
+
+        var virtuals = [];
+        var key = addOneDayToDateKey(latestKey);
+        var guard = 0;
+        while (key && key <= endKey && guard++ < 1000) {
+            virtuals.push(VIRTUAL_FILE_PREFIX + key + '.csv');
+            key = addOneDayToDateKey(key);
+        }
+        virtuals.reverse();   // 新しい日が先頭
+
+        _filesCache = virtuals.concat(real);
+        _filesCacheSig = sig;
+        return _filesCache;
+    }
+
+    // 「⏭」: 今日（端末の現在年月日）の位置。今日が表示対象に無ければ最新実データ日。
+    function findTodayIndex() {
+        var files = getFiles();
+        var today = todayDateKey();
+        var firstReal = -1;
+        for (var i = 0; i < files.length; i++) {
+            if (fileToDateKey(files[i]) === today) return i;
+            if (firstReal === -1 && !isVirtual(files[i])) firstReal = i;
+        }
+        return firstReal === -1 ? 0 : firstReal;
     }
 
     function isVirtual(file) {
@@ -411,11 +461,14 @@ var IslandMap = (function() {
                 return true;
             }
         }
-        // 島図の表示対象より先の未来日がTARGETのシート → 一番新しい日（最新実データ日の翌日=メモ日）に合わせる
+        // 島図の表示対象より先の未来日がTARGETのシート → 最新実データ日の翌日（メモ日）に合わせる
         //（どちらも最新実データ日までの実績で判定するので結果は同じ）
+        // （最新実データ日の翌日。表示対象の末尾=今日+1年より先のTARGETのときだけここに来る）
         if (files.length && key > fileToDateKey(files[0])) {
-            if (state.currentDateIndex === 0) return false;
-            state.currentDateIndex = 0;
+            var nextFile = (typeof getVirtualNextFile === 'function') ? getVirtualNextFile() : null;
+            var nIdx = nextFile ? files.indexOf(nextFile) : -1;
+            if (nIdx === -1 || state.currentDateIndex === nIdx) return false;
+            state.currentDateIndex = nIdx;
             return true;
         }
         return false;
@@ -549,7 +602,8 @@ var IslandMap = (function() {
                 cells += '<div class="date-picker-cell no-data">' + d + '</div>';
             } else {
                 var isV = isVirtual(file);
-                var cls = 'date-picker-cell' + (isCurrent ? ' is-current' : '') + (isV ? ' is-virtual' : '');
+                var cls = 'date-picker-cell' + (isCurrent ? ' is-current' : '') + (isV ? ' is-virtual' : '')
+                    + (key === todayDateKey() ? ' is-today' : '');
                 var mark = isV ? '<span class="cell-mark">📝</span>' : '';
                 cells += '<div class="' + cls + '" data-file="' + file + '">' + d + mark + '</div>';
             }
@@ -1167,8 +1221,9 @@ var IslandMap = (function() {
         var latestBtn = document.getElementById('islandLatestDate');
         if (latestBtn) {
             latestBtn.addEventListener('click', function() {
-                if (state.currentDateIndex !== 0) {
-                    state.currentDateIndex = 0;
+                var ti = findTodayIndex();
+                if (state.currentDateIndex !== ti) {
+                    state.currentDateIndex = ti;
                     render();
                 }
             });

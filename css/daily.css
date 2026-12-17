@@ -619,6 +619,12 @@ select option {
     color: var(--color-warning);
 }
 
+/* 今日（島図の日付選択）: 下線で目印 */
+.date-picker-cell.is-today {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
 .date-picker-cell .cell-mark {
     font-size: 9px;
     line-height: 1;
