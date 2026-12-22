@@ -709,6 +709,120 @@
         "誰かに与えられるものではなく、自らの存在がその証となる。",
         "変わりゆく世界の中で、変わらないものがある。"
       ]
+    },
+    {
+      "date": "2026_12_21",
+      "type": "",
+      "media": "",
+      "name": ["新台入替"],
+      "report_url": "",
+      "target_machines": [
+        "スマスロ バジリスク～甲賀忍法帖～Ⅳ",
+        "スマスロ 魔女と野獣",
+        "",
+        "",
+        ""
+      ],
+      "note": ""
+    },
+    {
+      "date": "2026_12_22",
+      "type": "",
+      "media": "",
+      "name": ["SAOⅡ増台"],
+      "report_url": "",
+      "target_machines": [
+        "スロット ソードアートオンラインⅡ"
+      ],
+      "note": ""
+    },
+    {
+      "date": "2026_12_26",
+      "type": "dmm",
+      "media": "DMMぱちタウン",
+      "name": ["妖怪ハント"],
+      "report_url": "",
+      "target_machines": [
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "note": [
+        "",
+        ""
+      ]
+    },
+    {
+      "date": "2026_12_28",
+      "type": "dmm",
+      "media": "DMMぱちタウン",
+      "name": ["奥義の矢"],
+      "report_url": "",
+      "target_machines": [
+          "",
+          "",
+          "",
+          "",
+          ""],
+      "note":[
+        ""
+      ]
+    },
+    {
+      "date": "2026_12_29",
+      "type": "dmm",
+      "media": "DMMぱちタウン",
+      "name": ["妖怪ハント"],
+      "report_url": "",
+      "target_machines": [
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "note": [
+        "",
+        ""
+      ]
+    },
+    {
+      "date": "2027_01_01",
+      "type": "dmm",
+      "media": "DMMぱちタウン",
+      "name": ["ゾンビ狩り取材"],
+      "report_url": "",
+      "target_machines": [
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "note": [
+        "",
+        ""
+      ]
+    },
+    {
+      "date": "2027_01_16",
+      "type": "dmm",
+      "media": "DMMぱちタウン",
+      "name": ["天運総撃"],
+      "report_url": "",
+      "target_machines": [
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "note": [
+        "",
+        ""
+      ]
     }
   ],
       "recurringEvents": [
@@ -1032,6 +1146,12 @@
       "startDate": "2026_11_23",
       "endDate": "2026_11_29",
       "machines": ["ネオアイムEX"],
+      "color": "#3b82f6"
+    },
+    {
+      "startDate": "2026_12_21",
+      "endDate": "2026_11_31",
+      "machines": ["SAOⅡ,ジャグラーシリーズ"],
       "color": "#3b82f6"
     }
  ],
