@@ -374,7 +374,7 @@ function sortByMachineThenUnit(data, machineKey, unitKey, machineAsc, unitAsc) {
 // ===================
 
 function formatDate(filename) {
-    var match = filename.match(/(\d{4})_(\d{2})_(\d{2})/);
+    var match = filename.match(/(\d{4})[-_](\d{2})[-_](\d{2})/);
     if (match) {
         return match[1] + '/' + match[2] + '/' + match[3];
     }
@@ -382,7 +382,7 @@ function formatDate(filename) {
 }
 
 function formatDateShort(filename) {
-    var match = filename.match(/(\d{4})_(\d{2})_(\d{2})/);
+    var match = filename.match(/(\d{4})[-_](\d{2})[-_](\d{2})/);
     if (match) {
         return match[2] + '/' + match[3];
     }
@@ -390,7 +390,7 @@ function formatDateShort(filename) {
 }
 
 function parseDateFromFilename(filename) {
-    var match = filename.match(/(\d{4})_(\d{2})_(\d{2})/);
+    var match = filename.match(/(\d{4})[-_](\d{2})[-_](\d{2})/);
     if (match) {
         return {
             year: parseInt(match[1]),
@@ -1431,6 +1431,9 @@ function loadEventData() {
             }
         })
         .then(function(data) {
+            if (window.DateKey && data && data.events) {
+                data.events = DateKey.normalizeEvents(data.events);
+            }
             eventData = data;
             return eventData;
         })
@@ -1442,7 +1445,7 @@ function loadEventData() {
 }
 
 function parseDateKeyToComponents(dateKey) {
-    var match = dateKey.match(/(\d{4})_(\d{2})_(\d{2})/);
+    var match = dateKey.match(/(\d{4})[-_](\d{2})[-_](\d{2})/);
     if (match) {
         return {
             year: parseInt(match[1]),
@@ -1529,8 +1532,12 @@ function getRecurringEventsForDate(dateKey) {
 
 function getEventsForDate(dateKey) {
     if (!eventData) return [];
+    if (window.DateKey) dateKey = DateKey.normalize(dateKey) || dateKey;
     
-    var normalEvents = (eventData.events || []).filter(function(e) { return e.date === dateKey; });
+    var normalEvents = (eventData.events || []).filter(function(e) {
+        var d = window.DateKey ? (DateKey.normalize(e.date) || e.date) : e.date;
+        return d === dateKey;
+    });
     var recurringEvents = getRecurringEventsForDate(dateKey);
     
     var normalEventNames = [];
@@ -1798,8 +1805,10 @@ function getEventTextForDateSelect(dateKey) {
 }
 
 function getDateKeyFromFilename(file) {
-    var match = file.match(/(\d{4}_\d{2}_\d{2})/);
-    return match ? match[1] : null;
+    var match = String(file).match(/(\d{4})[-_](\d{2})[-_](\d{2})/);
+    if (!match) return null;
+    var key = match[1] + '-' + match[2] + '-' + match[3];
+    return (window.DateKey && DateKey.normalize(key)) || key;
 }
 
 function createDateSelectOption(file, isSelected) {

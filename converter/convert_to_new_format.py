@@ -6,6 +6,7 @@ convert_to_new_format.py
   - 確率4列（合成確率・BB確率・RB確率・ART確率）を削除
   - 数値フィールド（台番号・G数・差枚・BB・RB・ART）を文字列→数値(int)に変換
   - 1台1行のコンパクト出力（インデントなし・改行なし）
+  - 日付キーを YYYY-MM-DD に統一（旧形式 YYYY_MM_DD のキーも正規化）
   - 変換前の元ファイルを data/backup/ に退避
 
 実行方法:
@@ -44,6 +45,31 @@ INT_FIELDS = {'台番号', 'G数', '差枚', 'BB', 'RB', 'ART'}
 # ヘルパー
 # -----------------------------------------------------------------------
 
+def normalize_date_key(key: str) -> str:
+    """日付キーを YYYY-MM-DD（ハイフン区切り）に揃える。日付でないキーはそのまま返す。
+
+    例: '2025_12_15' -> '2025-12-15' ／ '2025-12-15' -> '2025-12-15'
+    """
+    parts = str(key).split('_')
+    if len(parts) == 3 and len(parts[0]) == 4 and all(p.isdigit() for p in parts):
+        return f"{parts[0]}-{int(parts[1]):02d}-{int(parts[2]):02d}"
+    return key
+
+
+def normalize_date_keys(data: dict) -> dict:
+    """トップレベルの日付キーを YYYY-MM-DD に揃えた新しい dict を返す。
+
+    同じ日が両形式ある場合はハイフン側（正規形）の値を優先する。
+    """
+    out = {}
+    for k, v in data.items():
+        nk = normalize_date_key(k)
+        if nk != k and nk in out:
+            continue  # 先に正規形が入っている → 旧形式側は捨てる
+        out[nk] = v
+    return out
+
+
 def convert_record(rec: dict) -> dict:
     """1台レコードを新形式に変換する（純関数）"""
     result = {}
@@ -62,11 +88,12 @@ def convert_record(rec: dict) -> dict:
 
 
 def convert_month_data(data: dict) -> dict:
-    """月別JSONオブジェクト全体を変換する"""
+    """月別JSONオブジェクト全体を変換する（日付キーは YYYY-MM-DD に正規化）"""
     converted = {}
-    for date_key, records in data.items():
+    for date_key, records in normalize_date_keys(data).items():
         converted[date_key] = [convert_record(r) for r in records]
-    return converted
+    return dict(sorted(converted.items()))
+
 
 
 def build_compact_json(data: dict) -> str:
@@ -75,11 +102,11 @@ def build_compact_json(data: dict) -> str:
 
     出力イメージ:
     {
-      "2026_08_16": [
+      "2026-08-16": [
         {"機種名": "ネオアイムジャグラーEX", "台番号": 881, "G数": 4002, ...},
         {"機種名": "ハナハナ鳳凰", "台番号": 882, "G数": 3941, ...}
       ],
-      "2026_08_15": [
+      "2026-08-15": [
         ...
       ]
     }
