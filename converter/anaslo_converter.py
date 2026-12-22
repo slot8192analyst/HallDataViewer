@@ -9,7 +9,7 @@ HTMLファイルを月別JSONに統合するスクリプト
 例:
     python anaslo_converter.py C:/Downloads/html_data
     → 指定フォルダ内の YYYY_MM_DD *.html を読み込んで
-      data/YYYY_MM.json を生成/更新（日付キーは YYYY-MM-DD）
+      data/YYYY_MM.json を生成/更新
 
     python anaslo_converter.py
     → 対話形式でHTMLフォルダを指定
@@ -71,19 +71,16 @@ def parse_date_from_filename(filepath: str) -> tuple:
     ファイル名から日付情報を抽出
     
     Returns:
-        (date_key, year_month) - 例: ('2025-12-15', '2025_12')
-        ・date_key はデータのキー（YYYY-MM-DD・ハイフン区切り）
-        ・year_month は月別ファイル名（YYYY_MM・アンダースコア区切り）
-        ファイル名は YYYY_MM_DD ... でも YYYY-MM-DD ... でも可。
+        (date_key, year_month) - 例: ('2025_12_15', '2025_12')
         パース失敗時は (None, None)
     """
     stem = Path(filepath).stem
     date_part = stem.split()[0]
     
-    parts = date_part.replace('-', '_').split('_')
+    parts = date_part.split('_')
     if len(parts) >= 3 and all(p.isdigit() for p in parts[:3]):
-        date_key = f"{parts[0]}-{int(parts[1]):02d}-{int(parts[2]):02d}"
-        year_month = f"{parts[0]}_{int(parts[1]):02d}"
+        date_key = f"{parts[0]}_{parts[1]}_{parts[2]}"
+        year_month = f"{parts[0]}_{parts[1]}"
         return date_key, year_month
     
     return None, None
@@ -105,35 +102,6 @@ def group_html_files_by_month(html_files: list) -> dict:
         groups[year_month].sort(key=lambda x: x['date_key'])
     
     return dict(sorted(groups.items()))
-
-
-def normalize_date_key(key: str) -> str:
-    """日付キーを YYYY-MM-DD（ハイフン区切り）に揃える。日付でないキーはそのまま返す。
-
-    例: '2025_12_15' -> '2025-12-15' ／ '2025-12-15' -> '2025-12-15'
-    """
-    parts = str(key).split('_')
-    if len(parts) == 3 and len(parts[0]) == 4 and all(p.isdigit() for p in parts):
-        return f"{parts[0]}-{int(parts[1]):02d}-{int(parts[2]):02d}"
-    parts = str(key).split('-')
-    if len(parts) == 3 and len(parts[0]) == 4 and all(p.isdigit() for p in parts):
-        return f"{parts[0]}-{int(parts[1]):02d}-{int(parts[2]):02d}"
-    return key
-
-
-def normalize_date_keys(data: dict) -> dict:
-    """トップレベルの日付キーを YYYY-MM-DD に揃えた新しい dict を返す。
-
-    旧形式（YYYY_MM_DD）が残っていても正規化する。同じ日が両形式ある場合は
-    ハイフン側（正規形）の値を優先する。日付キー以外はそのまま残す。
-    """
-    out = {}
-    for k, v in data.items():
-        nk = normalize_date_key(k)
-        if nk != k and nk in out:
-            continue  # 先に正規形が入っている → 旧形式側は捨てる
-        out[nk] = v
-    return out
 
 
 def extract_table_from_html(filepath: str) -> pd.DataFrame:
@@ -206,8 +174,7 @@ def load_existing_json(json_path: str) -> dict:
     try:
         with open(json_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
-            # 旧形式（YYYY_MM_DD）のキーが残っていても YYYY-MM-DD に揃える
-            return normalize_date_keys(data) if isinstance(data, dict) else {}
+            return data
     except Exception as e:
         print(f"    警告: 既存JSONの読み込みに失敗 - {e}")
         return {}
@@ -223,7 +190,7 @@ def format_json_custom(data: dict) -> str:
         {"機種名": "...", "台番号": 881, "G数": 3233, "差枚": 157, "BB": 12, "RB": 10, "ART": 0},
         {"機種名": "...", "台番号": 882, "G数": 3439, "差枚": 477, "BB": 15, "RB": 6, "ART": 0}
       ],
-      "2026-09-02": [
+      "2026_09_02": [
         ...
       ]
     }

@@ -77,8 +77,7 @@
     // dateFile: URL 表記（.csv なし）→ 内部キー（.csv 付き疑似ファイル名）
     function restoreDateFileExt(val) {
         if (typeof val !== 'string' || val === '') return val;
-        var v = /\.csv$/.test(val) ? val : val + '.csv';
-        return (window.DateKey && DateKey.normalizeFile(v)) || v;
+        return /\.csv$/.test(val) ? val : val + '.csv';
     }
 
     // ----------------
@@ -293,9 +292,6 @@
             var stored = loadFromStorage();
             if (stored) {
                 shallowMerge(_state, stored);
-                if (_state.dateFile && window.DateKey) {
-                    _state.dateFile = DateKey.normalizeFile(_state.dateFile);
-                }
             }
 
             // 2) visibleColumns は既存の localStorage キーを優先

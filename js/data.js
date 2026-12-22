@@ -49,8 +49,7 @@ var VIRTUAL_FILE_PREFIX = 'data/__virtual__';
  */
 function addOneDayToDateKey(dateKey) {
     if (!dateKey) return null;
-    if (window.DateKey) return DateKey.addDays(dateKey, 1);
-    var parts = String(dateKey).split(/[-_]/);
+    var parts = String(dateKey).split('_');
     if (parts.length !== 3) return null;
     var y = parseInt(parts[0], 10);
     var m = parseInt(parts[1], 10);
@@ -61,7 +60,7 @@ function addOneDayToDateKey(dateKey) {
     var ny = dt.getFullYear();
     var nm = ('0' + (dt.getMonth() + 1)).slice(-2);
     var nd = ('0' + dt.getDate()).slice(-2);
-    return ny + '-' + nm + '-' + nd;
+    return ny + '_' + nm + '_' + nd;
 }
 
 /**
@@ -104,8 +103,7 @@ function isVirtualFile(file) {
  */
 function virtualFileToDateKey(file) {
     if (!isVirtualFile(file)) return null;
-    var key = file.replace(VIRTUAL_FILE_PREFIX, '').replace('.csv', '');
-    return (window.DateKey && DateKey.normalize(key)) || key;
+    return file.replace(VIRTUAL_FILE_PREFIX, '').replace('.csv', '');
 }
 
 /**
@@ -231,8 +229,6 @@ function loadMonthlyJSON(filepath) {
                 return { success: false, days: 0 };
             }
             return response.json().then(function(monthlyData) {
-                // 日付キーを YYYY-MM-DD に正規化（YYYY_MM_DD の旧形式データもここで吸収）
-                if (window.DateKey) monthlyData = DateKey.normalizeRecordMap(monthlyData);
                 var daysLoaded = 0;
                 
                 // 各日付のデータをキャッシュに展開

@@ -12,7 +12,7 @@ anaslo_converter.py と同じ階層に配置して使用する。
 例:
     python minrepo_converter.py C:/Downloads/minrepo_html
     → 指定フォルダ内の「9_2(水) ○○店 ...html」形式のファイルを読み込んで
-      data/YYYY_MM.json を生成/更新（日付キーは YYYY-MM-DD）
+      data/YYYY_MM.json を生成/更新
 
     python minrepo_converter.py
     → 対話形式でHTMLフォルダを指定
@@ -97,35 +97,6 @@ def extract_year_from_html(soup: BeautifulSoup):
     return None
 
 
-def normalize_date_key(key: str) -> str:
-    """日付キーを YYYY-MM-DD（ハイフン区切り）に揃える。日付でないキーはそのまま返す。
-
-    例: '2025_12_15' -> '2025-12-15' ／ '2025-12-15' -> '2025-12-15'
-    """
-    parts = str(key).split('_')
-    if len(parts) == 3 and len(parts[0]) == 4 and all(p.isdigit() for p in parts):
-        return f"{parts[0]}-{int(parts[1]):02d}-{int(parts[2]):02d}"
-    parts = str(key).split('-')
-    if len(parts) == 3 and len(parts[0]) == 4 and all(p.isdigit() for p in parts):
-        return f"{parts[0]}-{int(parts[1]):02d}-{int(parts[2]):02d}"
-    return key
-
-
-def normalize_date_keys(data: dict) -> dict:
-    """トップレベルの日付キーを YYYY-MM-DD に揃えた新しい dict を返す。
-
-    旧形式（YYYY_MM_DD）が残っていても正規化する。同じ日が両形式ある場合は
-    ハイフン側（正規形）の値を優先する。日付キー以外はそのまま残す。
-    """
-    out = {}
-    for k, v in data.items():
-        nk = normalize_date_key(k)
-        if nk != k and nk in out:
-            continue  # 先に正規形が入っている → 旧形式側は捨てる
-        out[nk] = v
-    return out
-
-
 def extract_records_from_html(soup: BeautifulSoup):
     """全台データ一覧テーブルからレコード一覧を抽出する(出率は取得しない)"""
     table_wrap = soup.find("div", class_="table_wrap")
@@ -192,8 +163,8 @@ def process_html_file(filepath: str):
     if year is None:
         year = "2026"  # 年情報が取得できない場合のフォールバック
 
-    date_key = f"{year}-{month:02d}-{day:02d}"     # データのキー（YYYY-MM-DD）
-    year_month = f"{year}_{month:02d}"             # 月別ファイル名（YYYY_MM）
+    date_key = f"{year}_{month:02d}_{day:02d}"
+    year_month = f"{year}_{month:02d}"
 
     records = extract_records_from_html(soup)
     if not records:
@@ -209,9 +180,7 @@ def load_existing_json(json_path: str) -> dict:
 
     try:
         with open(json_path, 'r', encoding='utf-8') as f:
-            data = json.load(f)
-            # 旧形式（YYYY_MM_DD）のキーが残っていても YYYY-MM-DD に揃える
-            return normalize_date_keys(data) if isinstance(data, dict) else {}
+            return json.load(f)
     except Exception as e:
         print(f"    警告: 既存JSONの読み込みに失敗 - {e}")
         return {}
