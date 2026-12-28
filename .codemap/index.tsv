@@ -239,14 +239,14 @@ func	renderTrendTablesByMachine	js/analysis.js	999
 func	renderValueCell	js/analysis.js	1047
 func	renderTrendChartData	js/analysis.js	1058
 func	syncRowHeights	js/analysis.js	1073
-func	handleResize	js/analysis.js	1095
-func	getTrendTableData	js/analysis.js	1101
-func	copyTrendTable	js/analysis.js	1102
-func	downloadTrendCSV	js/analysis.js	1103
-func	resetTrendFilters	js/analysis.js	1115
-func	debounce	js/analysis.js	1133
-func	setupTrendEventListeners	js/analysis.js	1142
-func	getTrendDisplayData	js/analysis.js	1227
+func	handleResize	js/analysis.js	1098
+func	getTrendTableData	js/analysis.js	1104
+func	copyTrendTable	js/analysis.js	1105
+func	downloadTrendCSV	js/analysis.js	1106
+func	resetTrendFilters	js/analysis.js	1118
+func	debounce	js/analysis.js	1136
+func	setupTrendEventListeners	js/analysis.js	1145
+func	getTrendDisplayData	js/analysis.js	1230
 sect	データトレンドタブ（パフォーマンス最適化版）	js/analysis.js	1
 sect	パフォーマンス: キャッシュ管理	js/analysis.js	25
 sect	データ列の設定	js/analysis.js	51
@@ -267,10 +267,10 @@ sect	テーブル描画（台別）- DocumentFragment使用	js/analysis.js	943
 sect	テーブル描画（機種別）	js/analysis.js	995
 sect	グラフ描画	js/analysis.js	1054
 sect	行の高さ同期（最適化版）	js/analysis.js	1069
-sect	コピー・ダウンロード	js/analysis.js	1097
-sect	フィルターリセット	js/analysis.js	1111
-sect	デバウンス	js/analysis.js	1129
-sect	イベントリスナー設定	js/analysis.js	1138
+sect	コピー・ダウンロード	js/analysis.js	1100
+sect	フィルターリセット	js/analysis.js	1114
+sect	デバウンス	js/analysis.js	1132
+sect	イベントリスナー設定	js/analysis.js	1141
 export	window.trendDisplayData	js/analysis.js	0
 func	setupFilterPanelToggle	js/app.js	5
 func	setupTabEventListeners	js/app.js	29
@@ -1180,6 +1180,7 @@ css	.aim-modal-issues	css/aim.css	744
 css	.aim-modal-issues	css/aim.css	749
 css	.aim-modal-line	css/aim.css	753
 css	.aim-modal-actions	css/aim.css	761
+css	.aim-card-menu-title	css/aim.css	794
 sect	1. ツールバー / ヒント / 設定パネル	css/aim.css	14
 sect	min-height / border-radius / font-size を統一クラスと揃える	css/aim.css	36
 sect	② 機種ごとの凹み日数ボード（標準 + 1〜7日 の8列）	css/aim.css	81
@@ -1206,6 +1207,7 @@ sect	テキストからシート出力パネル	css/aim.css	686
 sect	確認ポップアップ（テキスト出力の不備一覧など）	css/aim.css	708
 sect	.aim-btn: btn-apply（Primary相当）と組み合わせる場合は高優先度サイズに	css/aim.css	779
 sect	btn-small と組み合わせる場合は低優先度サイズに	css/aim.css	785
+sect	機種名は省略せず折り返して全部表示する	css/aim.css	791
 css	.table-wrapper	css/analysis.css	8
 css	.has-scrollbar	css/analysis.css	8
 css	.table-wrapper	css/analysis.css	13
@@ -1380,6 +1382,10 @@ css	.sc-rank-basis-row	css/analysis.css	892
 css	.sc-rank-btn	css/analysis.css	898
 css	.sc-rank-btn	css/analysis.css	905
 css	.on	css/analysis.css	905
+css	#trend-fixed-table	css/analysis.css	913
+css	#analysisTabAggregate	css/analysis.css	923
+css	.control-group	css/analysis.css	923
+css	#trendMachineFilterContainer	css/analysis.css	923
 sect	スクロールバースタイル	css/analysis.css	26
 sect	クイック選択	css/analysis.css	89
 sect	.quick-select-btn: Primary相当（絞り込み実行） — btn-primary ベースに上書き	css/analysis.css	122
@@ -1402,6 +1408,10 @@ sect	ページネーションバー	css/analysis.css	648
 sect	.trend-mc-page-btn: Ghost相当（機種別ページネーション）	css/analysis.css	686
 sect	カード一覧	css/analysis.css	718
 sect	凹みタブ 機種セクション	css/analysis.css	819
+sect	機種名は省略せず折り返して全部表示する	css/analysis.css	911
+sect	機種フィルターは1行まるごと使う	css/analysis.css	922
+sect	スマホ: ラベル幅をそろえ、入力欄を残りの幅いっぱいに	css/analysis.css	927
+sect	スマホ: 機種フィルターはラベルを上に置いて横幅いっぱいにする	css/analysis.css	950
 css	.calendar-container	css/calendar.css	8
 css	.calendar-header	css/calendar.css	17
 css	.calendar-header	css/calendar.css	27
@@ -1829,6 +1839,10 @@ css	.promo-rank-no	css/components.css	1717
 css	.promo-rank-machines	css/components.css	1718
 css	.promo-rank-machine-block	css/components.css	1721
 css	.promo-rank-table	css/components.css	1722
+css	#trendMachineFilterContainer	css/components.css	1728
+css	.multi-select-option	css/components.css	1735
+css	.option-label	css/components.css	1735
+css	.multi-select-text	css/components.css	1741
 sect	折りたたみコンテンツ	css/components.css	54
 sect	フィルターバッジ	css/components.css	68
 sect	ドロップダウン内スクロールバー共通	css/components.css	348
@@ -2047,6 +2061,8 @@ css	.skeleton-tbody	css/daily.css	1062
 css	.skeleton-cell	css/daily.css	1066
 css	.table-spinner-row	css/daily.css	1085
 css	.inline-spinner	css/daily.css	1092
+css	#data-table	css/daily.css	1216
+css	.col-fixed-machine	css/daily.css	1216
 sect	機種名列：左端に固定（本文セル＋ヘッダ共通）	css/daily.css	29
 sect	台番号列：機種名列の幅ぶん右にずらして固定	css/daily.css	46
 sect	ヘッダ固定列（縦スクロール時もヘッダを残す。本文セルより前面へ）	css/daily.css	59
@@ -2068,6 +2084,7 @@ sect	.tag-bulk-btn: Ghost相当（補助操作）	css/daily.css	985
 sect	.tag-unit-list-clear-btn: Danger相当（リストクリア）	css/daily.css	1020
 sect	スマホ（≤480px）	css/daily.css	1113
 sect	PC（≥769px）	css/daily.css	1196
+sect	機種名は省略せず折り返して全部表示する（列幅は固定のまま）	css/daily.css	1214
 css	.island-header	css/island.css	6
 css	.island-header	css/island.css	11
 css	.island-description	css/island.css	16
@@ -2170,6 +2187,7 @@ css	.island-unit	css/island.css	657
 css	.isl-aim-target	css/island.css	657
 css	.unit-sub	css/island.css	657
 css	.unit-aim-mark	css/island.css	658
+css	.unit-machine	css/island.css	683
 sect	ヘッダー	css/island.css	5
 sect	日付ナビゲーション	css/island.css	22
 sect	コントロール	css/island.css	58
@@ -2193,6 +2211,7 @@ sect	台タイルのメモ印（着席メモ）	css/island.css	573
 sect	台ポップアップ内のメモ欄	css/island.css	590
 sect	狙いモード（狙い目シートの台を目立たせる）	css/island.css	606
 sect	該当しない台は沈めて、狙い台だけを浮き上がらせる	css/island.css	645
+sect	機種名（略称）は省略せず折り返す	css/island.css	682
 css	.mb-cell	css/machinebadge.css	8
 css	.mb-kubi	css/machinebadge.css	17
 css	.mb-kubi	css/machinebadge.css	34
@@ -2434,9 +2453,13 @@ css	.tokutei-summary	css/promotion.css	380
 css	.tokutei-summary	css/promotion.css	381
 css	.promo-sub	css/promotion.css	381
 css	.tokutei-per-unit	css/promotion.css	382
+css	.promo-machine-chip	css/promotion.css	385
+css	.promo-matrix-table	css/promotion.css	391
+css	.promo-matrix-machine	css/promotion.css	391
 sect	機種名列は左寄せ・横スクロール時に左固定	css/promotion.css	147
 sect	セルの ●/○ は背景の塗りつぶしで表現（文字は背景と同色で隠す）	css/promotion.css	172
 sect	全体マトリクス（4取材一覧）	css/promotion.css	334
+sect	機種名は省略せず折り返して全部表示する	css/promotion.css	384
 css	.plus	css/style.css	106
 css	.minus	css/style.css	111
 css	.zero	css/style.css	115

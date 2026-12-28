@@ -678,3 +678,9 @@
     .island-aim-controls { width: 100%; }
     .island-aim-sheet-select { flex: 1; max-width: none; }
 }
+
+/* 機種名（略称）は省略せず折り返す */
+.unit-machine {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

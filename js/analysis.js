@@ -1075,6 +1075,9 @@ function syncRowHeights() {
     var sr = document.querySelectorAll('#trend-scroll-table tbody tr');
     if (fr.length === 0 || sr.length === 0) return;
 
+    // 前回指定した高さを解除（幅が変わると折り返し行数も変わる）
+    document.querySelectorAll('#trend-fixed-table tr, #trend-scroll-table tr').forEach(function(tr) { tr.style.height = ''; });
+
     // バッチ読み取り
     var heights = [];
     for (var i = 0; i < fr.length; i++) {

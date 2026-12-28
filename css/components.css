@@ -1720,3 +1720,22 @@ td:has(.position-tags) {
 }
 .promo-rank-machine-block { flex: 1 1 320px; min-width: 280px; }
 .promo-rank-table th { white-space: nowrap; }
+
+/* ===================
+   機種フィルター: 横幅いっぱい・機種名は折り返し
+   =================== */
+#dailyMachineFilterContainer,
+#trendMachineFilterContainer {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+}
+
+.multi-select-text,
+.multi-select-option .option-label {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+}
+
+.multi-select-text { min-width: 0; }

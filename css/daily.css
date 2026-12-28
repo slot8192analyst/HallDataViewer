@@ -1210,3 +1210,11 @@ button#badgeRecalcBtn:not(.badge-needs-calc) {
         min-width: 320px;
     }
 }
+
+/* 機種名は省略せず折り返して全部表示する（列幅は固定のまま） */
+#data-table th.col-fixed-machine,
+#data-table td.col-fixed-machine {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+}

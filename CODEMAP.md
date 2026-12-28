@@ -1,6 +1,6 @@
 # CODEMAP — 軽量コード地図（自動生成・手編集禁止）
 
-生成: 2026-12-28 09:31 JST / `python3 tools/gen_codemap.py`
+生成: 2026-12-28 09:43 JST / `python3 tools/gen_codemap.py`
 
 ## 使い方（AIも人間もまずここを読む）
 
@@ -25,28 +25,28 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `js/aim.js` | 2455 | ~37,691 | ⛔全読み禁止 |
 | `js/daily.js` | 2377 | ~31,954 | ⛔全読み禁止 |
 | `js/utils.js` | 2209 | ~24,200 | ⛔全読み禁止 |
-| `js/analysis.js` | 1229 | ~20,796 | ⛔全読み禁止 |
+| `js/analysis.js` | 1232 | ~20,870 | ⛔全読み禁止 |
 | `js/island.js` | 1330 | ~18,179 | ⚠️部分のみ |
 | `ARCHITECTURE.md` | 473 | ~16,202 | ⚠️部分のみ |
 | `js/promotion.js` | 997 | ~14,546 | ⚠️部分のみ |
-| `css/components.css` | 1722 | ~13,465 | ⚠️部分のみ |
+| `css/components.css` | 1741 | ~13,604 | ⚠️部分のみ |
 | `js/calendar.js` | 973 | ~12,118 | ⚠️部分のみ |
 | `js/machinebadge.js` | 722 | ~11,426 | ⚠️部分のみ |
 | `events.json` | 1170 | ~11,380 | ⚠️部分のみ |
 | `css/style.css` | 1370 | ~10,898 | ⚠️部分のみ |
 | `js/hstag.js` | 849 | ~10,729 | ⚠️部分のみ |
-| `css/daily.css` | 1212 | ~9,940 | ⚠️部分のみ |
-| `css/aim.css` | 789 | ~8,554 | ⚠️部分のみ |
-| `css/analysis.css` | 909 | ~7,795 | ✅ |
+| `css/daily.css` | 1220 | ~10,021 | ⚠️部分のみ |
+| `css/aim.css` | 798 | ~8,622 | ⚠️部分のみ |
+| `css/analysis.css` | 960 | ~8,251 | ⚠️部分のみ |
 | `css/calendar.css` | 1027 | ~6,884 | ✅ |
 | `js/data.js` | 564 | ~6,466 | ✅ |
 | `js/memo.js` | 428 | ~5,708 | ✅ |
 | `DESIGN.md` | 334 | ~4,860 | ✅ |
+| `css/island.css` | 686 | ~4,685 | ✅ |
 | `CODEMAP.md` | 225 | ~4,667 | ✅ |
-| `css/island.css` | 680 | ~4,642 | ✅ |
 | `js/daily-state.js` | 355 | ~4,366 | ✅ |
 | `js/router.js` | 332 | ~4,104 | ✅ |
-| `css/promotion.css` | 382 | ~3,537 | ✅ |
+| `css/promotion.css` | 397 | ~3,657 | ✅ |
 | `css/machinebadge.css` | 422 | ~3,491 | ✅ |
 | `js/board.js` | 229 | ~3,420 | ✅ |
 | `index.html` | 193 | ~3,268 | ✅ |
@@ -83,7 +83,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 **`js/aim.js`** 2455行/~37,691tok ⛔ 関数149個
 　L1 狙い台ページ（AimSheet） / L117 状態 / L207 ストレージ（ローカル） / L238 クラウド（D1 / Workers） / L445 基準日の解決 / データロード / L513 作成: データ構築 / L585 区分振り分け（共通） / L645 作成: 描画 / L725 設定パネル（凹み設定 + 機種ごとの凹み日数） / L961 ドラッグ統合 / L1146 カードのタップメニュー / L1214 ドロップ確定 / L1272 チップ除外トグル / L1299 画像出力（3ゾーンのみ。未配置は含めない） …他8件
 
-**`js/analysis.js`** 1229行/~20,796tok ⛔ 関数77個 — 公開 `window.trendDisplayData`
+**`js/analysis.js`** 1232行/~20,870tok ⛔ 関数77個 — 公開 `window.trendDisplayData`
 　L1 データトレンドタブ（パフォーマンス最適化版） / L25 パフォーマンス: キャッシュ管理 / L51 データ列の設定 / L149 位置フィルター / L175 日付イベント情報 / L203 日付フィルター関連 / L295 フィルターパネル / L385 日付選択モーダル / L427 機種フィルター / L443 列表示・グラフ設定 / L481 メインデータ読み込み（3段階キャッシュ） / L588 Stage 1: 生データ収集 / L646 Stage 2: 集計 / L752 フィルター・ソート …他10件
 
 **`js/app.js`** 133行/~1,520tok 関数4個
@@ -144,15 +144,15 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 
 ## 3. css/ 一覧（セレクタ位置は `tools/find.sh .クラス名`）
 
-- `css/aim.css` 789行/~8,554tok （セレクタ209個）
-- `css/analysis.css` 909行/~7,795tok （セレクタ174個）
+- `css/aim.css` 798行/~8,622tok （セレクタ210個）
+- `css/analysis.css` 960行/~8,251tok （セレクタ178個）
 - `css/calendar.css` 1027行/~6,884tok （セレクタ178個）
-- `css/components.css` 1722行/~13,465tok （セレクタ237個）
-- `css/daily.css` 1212行/~9,940tok （セレクタ186個）
-- `css/island.css` 680行/~4,642tok （セレクタ102個）
+- `css/components.css` 1741行/~13,604tok （セレクタ241個）
+- `css/daily.css` 1220行/~10,021tok （セレクタ188個）
+- `css/island.css` 686行/~4,685tok （セレクタ103個）
 - `css/machinebadge.css` 422行/~3,491tok （セレクタ63個）
 - `css/memo.css` 205行/~2,485tok （セレクタ66個）
-- `css/promotion.css` 382行/~3,537tok （セレクタ92個）
+- `css/promotion.css` 397行/~3,657tok （セレクタ95個）
 - `css/style.css` 1370行/~10,898tok （セレクタ136個）
 - `css/theme.css` 132行/~1,624tok （セレクタ0個）
 

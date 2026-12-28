@@ -907,3 +907,54 @@
 @media (max-width: 480px){
     .sc-rank-btn { min-height: var(--btn-touch-low); }
 }
+
+/* 機種名は省略せず折り返して全部表示する */
+#trend-fixed-table th:first-child,
+#trend-fixed-table td:first-child {
+    width: 180px;
+    min-width: 140px;
+    max-width: 180px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+}
+
+/* 機種フィルターは1行まるごと使う */
+#analysisTabAggregate .control-group:has(#trendMachineFilterContainer) {
+    flex: 1 1 100%;
+}
+
+/* スマホ: ラベル幅をそろえ、入力欄を残りの幅いっぱいに */
+@media (max-width: 480px) {
+    #trend-fixed-table th:first-child,
+    #trend-fixed-table td:first-child {
+        width: 140px;
+        min-width: 140px;
+        max-width: 140px;
+    }
+
+    #analysisTabAggregate .controls .control-group > label {
+        flex: 0 0 6.5em;
+    }
+
+    #analysisTabAggregate .controls .control-group > select {
+        flex: 1;
+        min-width: 0;
+    }
+
+    #analysisTabAggregate .controls > button {
+        width: 100%;
+    }
+}
+
+/* スマホ: 機種フィルターはラベルを上に置いて横幅いっぱいにする */
+@media (max-width: 480px) {
+    #analysisTabAggregate .control-group:has(#trendMachineFilterContainer) {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    #analysisTabAggregate .controls .control-group:has(#trendMachineFilterContainer) > label {
+        flex: none;
+    }
+}

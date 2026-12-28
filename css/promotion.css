@@ -380,3 +380,18 @@
 .tokutei-summary { margin-bottom: var(--space-3); }
 .tokutei-summary b.promo-sub { font-weight: normal; color: var(--text-muted); font-size: var(--font-size-sm); }
 .tokutei-per-unit { font-size: var(--font-size-sm); color: var(--text-muted); }
+
+/* 機種名は省略せず折り返して全部表示する */
+.promo-machine-chip {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.promo-matrix-table th.promo-matrix-machine,
+.promo-matrix-table td.promo-matrix-machine {
+    min-width: 140px;
+    max-width: 200px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+}

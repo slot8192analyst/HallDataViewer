@@ -787,3 +787,12 @@ button.aim-btn { border: 1px solid var(--border-light); }
         min-height: var(--btn-touch-low);    /* 補助アクション → 44px */
     }
 }
+
+/* 機種名は省略せず折り返して全部表示する */
+.aim-card-name,
+.aim-days-chip-name,
+.aim-card-menu-title {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+}
