@@ -242,6 +242,31 @@ var DailyViews = (function() {
         };
     }
 
+    /**
+     * 指定した日それぞれの凹み順位（傾向分析ページ用）。
+     * opts: { days, minUnits, machines } / 戻り値: [{ file, items }]（items は集計不可なら null）
+     */
+    function rankDates(files, opts) {
+        var everyFile = getDisplayFiles();
+        var o = Object.assign({ firstDay: dayNumber(everyFile[everyFile.length - 1]) }, opts);
+        var allFiles = everyFile.filter(function(file) { return !isClosedDay(file); });
+        var diffMaps = {};
+        function getDiffMap(file) {
+            if (!diffMaps[file]) {
+                var map = diffMaps[file] = {};
+                (dataCache[file] || []).forEach(function(row) {
+                    map[(row['機種名'] || '') + '_' + row['台番号']] = toNum(row['差枚']);
+                });
+            }
+            return diffMaps[file];
+        }
+        return files.map(function(file) {
+            var idx = allFiles.indexOf(file);
+            return { file: file, items: idx < 0 ? null
+                : rankOneDay(allFiles, idx, dataCache[file] || [], o, getDiffMap) };
+        });
+    }
+
     // ========== 表の描画 ==========
 
     function esc(s) {
@@ -470,6 +495,9 @@ var DailyViews = (function() {
     return {
         update: update,
         computeDentStats: computeDentStats,
+        rankDates: rankDates,
+        isClosedDay: isClosedDay,
+        stats: { toNum: toNum, newStat: newStat, addStat: addStat, values: statValues },
         computeMachineStats: computeMachineStats
     };
 })();

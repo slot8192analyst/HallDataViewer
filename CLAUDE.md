@@ -160,7 +160,8 @@ js/data.js         月別JSONのロード
 js/utils.js        共通ユーティリティ（HallData.utils.*）★巨大
 js/daily.js        日別データページ ★巨大
 js/daily-views.js  日別タブの「機種別」「凹み順位別」
-js/analysis.js     解析ページ ★巨大
+js/analysis.js     累積ページ（旧名: 解析） ★巨大
+js/tendency.js     傾向分析ページ（順位の付け方は daily-views.js を利用）
 js/aim.js          狙い台シート ★巨大
 js/calendar.js     カレンダー
 js/island.js       島図

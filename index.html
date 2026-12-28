@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="css/daily.css">
     <link rel="stylesheet" href="css/daily-views.css">
     <link rel="stylesheet" href="css/analysis.css">
+    <link rel="stylesheet" href="css/tendency.css">
     <link rel="stylesheet" href="css/calendar.css">
     <link rel="stylesheet" href="css/island.css">
     <link rel="stylesheet" href="css/machinebadge.css">
@@ -81,7 +82,11 @@
             </button>
             <button class="half-modal-nav-item" data-nav="analysis">
                 <span class="half-modal-nav-icon">📈</span>
-                <span class="half-modal-nav-label">解析</span>
+                <span class="half-modal-nav-label">累積</span>
+            </button>
+            <button class="half-modal-nav-item" data-nav="tendency">
+                <span class="half-modal-nav-icon" aria-hidden="true">📉</span>
+                <span class="half-modal-nav-label">傾向分析</span>
             </button>
             <button class="half-modal-nav-item" data-nav="calendar">
                 <span class="half-modal-nav-icon">🗓️</span>
@@ -117,8 +122,13 @@
                 </button>
                 <button class="terminal-card" data-nav="analysis">
                     <span class="terminal-card-icon">📈</span>
-                    <span class="terminal-card-title">解析</span>
+                    <span class="terminal-card-title">累積</span>
                     <span class="terminal-card-desc">期間推移・トレンドグラフ</span>
+                </button>
+                <button class="terminal-card" data-nav="tendency">
+                    <span class="terminal-card-icon" aria-hidden="true">📉</span>
+                    <span class="terminal-card-title">傾向分析</span>
+                    <span class="terminal-card-desc">指定日の凹み順位別・月別・機種別の集計</span>
                 </button>
                 <button class="terminal-card" data-nav="calendar">
                     <span class="terminal-card-icon">🗓️</span>
@@ -153,6 +163,9 @@
     <!-- 解析タブ（中身は partials/analysis.html から動的挿入） -->
     <div id="analysis" class="tab-content" data-partial="partials/analysis.html"></div>
 
+    <!-- 傾向分析タブ -->
+    <div id="tendency" class="tab-content" data-partial="partials/tendency.html"></div>
+
     <!-- カレンダータブ（中身は partials/calendar.html から動的挿入） -->
     <div id="calendar" class="tab-content" data-partial="partials/calendar.html"></div>
 
@@ -183,6 +196,7 @@
     <script src="js/aim.js"></script>
     <script src="js/memo.js"></script>
     <script src="js/analysis.js"></script>
+    <script src="js/tendency.js"></script>
     <script src="js/calendar.js"></script>
     <script src="js/island.js"></script>
     <script src="js/promotion.js"></script>

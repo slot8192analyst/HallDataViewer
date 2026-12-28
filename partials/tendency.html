@@ -1,0 +1,128 @@
+<a class="td-skip" href="#tdResults" id="tdSkip">集計結果へスキップ</a>
+<h2 class="td-title">傾向分析</h2>
+
+<section class="td-section" aria-labelledby="tdDateHead">
+    <h3 id="tdDateHead">日付の指定</h3>
+
+    <details class="td-details" id="tdFilterDetails">
+        <summary>条件で一括指定</summary>
+        <form id="tdFilterForm" autocomplete="off">
+            <div class="td-row">
+                <label>開始日 <input type="date" name="from"></label>
+                <label>終了日 <input type="date" name="to"></label>
+                <label>直近
+                    <select name="recent">
+                        <option value="">指定なし</option>
+                        <option value="7">7日</option>
+                        <option value="30">30日</option>
+                        <option value="90">90日</option>
+                        <option value="180">180日</option>
+                        <option value="365">365日</option>
+                    </select>
+                </label>
+            </div>
+            <fieldset><legend>曜日</legend><div class="td-chips" id="tdWeekdays"></div></fieldset>
+            <fieldset><legend>日付の末尾</legend><div class="td-chips" id="tdSuffixes"></div></fieldset>
+            <fieldset><legend>特殊日</legend><div class="td-chips" id="tdSpecials"></div></fieldset>
+            <fieldset><legend>イベント</legend><div class="td-chips td-events" id="tdEvents"></div></fieldset>
+            <fieldset><legend>曜日・末尾・特殊日・イベントの結び方</legend>
+                <div class="td-chips">
+                    <label class="td-chip"><input type="radio" name="logic" value="or" checked><span>どれかに該当（OR）</span></label>
+                    <label class="td-chip"><input type="radio" name="logic" value="and"><span>すべてに該当（AND）</span></label>
+                </div>
+            </fieldset>
+            <p class="td-note">開始日・終了日・直近は、常に範囲の絞り込みになります。適用すると、今の選択は置き換わります。</p>
+            <div class="td-row">
+                <button type="submit" class="td-btn td-primary" id="tdApply">この条件で選択</button>
+                <button type="reset" class="td-btn">条件をリセット</button>
+            </div>
+        </form>
+    </details>
+
+    <div class="td-calendar">
+        <div class="td-cal-nav">
+            <button type="button" class="td-btn" id="tdPrevMonth" aria-label="前の月">◀</button>
+            <select id="tdMonth" aria-label="表示する月"></select>
+            <button type="button" class="td-btn" id="tdNextMonth" aria-label="次の月">▶</button>
+        </div>
+        <div class="td-week" aria-hidden="true"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+        <div class="td-days" id="tdDays" role="group" aria-label="日付の選択（矢印キーで移動、PageUp・PageDownで月の切り替え）"></div>
+        <p class="td-note">● はイベントのある日、「休」は店休日です。</p>
+        <div class="td-row">
+            <button type="button" class="td-btn" id="tdMonthAll">この月をすべて選択</button>
+            <button type="button" class="td-btn" id="tdMonthNone">この月を解除</button>
+            <button type="button" class="td-btn" id="tdClear">全解除</button>
+            <button type="button" class="td-btn" id="tdUndo" disabled>元に戻す</button>
+        </div>
+    </div>
+    <p class="td-selection" id="tdSelection" aria-live="polite"></p>
+</section>
+
+<section class="td-section" aria-labelledby="tdCondHead">
+    <h3 id="tdCondHead">集計の条件</h3>
+    <div class="td-row">
+        <label>凹み期間 <select id="tdDentDays"></select></label>
+        <label>機種の最低台数（順位の対象） <select id="tdMinUnits"></select></label>
+        <label>グラフの指標
+            <select id="tdMetric">
+                <option value="avgSa">平均差枚</option>
+                <option value="winRate">勝率</option>
+                <option value="rate">機械割</option>
+            </select>
+        </label>
+    </div>
+    <div id="tdMachineFilter"></div>
+</section>
+
+<div id="tdResults" tabindex="-1">
+    <p class="td-status" id="tdStatus" role="status"></p>
+    <div class="td-empty" id="tdEmpty" hidden>
+        <p id="tdEmptyText"></p>
+        <button type="button" class="td-btn td-primary" id="tdRecent30">直近30日を選択</button>
+    </div>
+
+    <div id="tdBody" hidden>
+        <div class="td-tabs" role="tablist" aria-label="集計の種類">
+            <button type="button" role="tab" id="tdTabRank" data-tab="rank" aria-controls="tdPanelRank">順位別</button>
+            <button type="button" role="tab" id="tdTabTrend" data-tab="trend" aria-controls="tdPanelTrend">推移</button>
+            <button type="button" role="tab" id="tdTabMachine" data-tab="machine" aria-controls="tdPanelMachine">機種別</button>
+        </div>
+
+        <div role="tabpanel" id="tdPanelRank" aria-labelledby="tdTabRank">
+            <div data-block="rank" data-title="凹み順位別の成績"></div>
+            <div class="td-chart"><canvas id="tdRankChart" role="img"></canvas></div>
+            <div data-block="daily" data-title="日付ごとの内訳"></div>
+        </div>
+
+        <div role="tabpanel" id="tdPanelTrend" aria-labelledby="tdTabTrend">
+            <div class="td-row">
+                <label>横軸 <select id="tdUnit"><option value="month">月ごと</option><option value="day">日ごと</option></select></label>
+                <label>移動平均 <select id="tdMa"></select></label>
+                <label class="td-check"><input type="checkbox" id="tdRaw"> 元の値も重ねる</label>
+            </div>
+            <fieldset><legend>グラフに表示する順位</legend><div class="td-chips" id="tdSeries"></div></fieldset>
+            <p class="td-note" id="tdTrendNote"></p>
+            <div class="td-chart"><canvas id="tdTrendChart" role="img"></canvas></div>
+            <div data-block="trend" data-title="推移の数値"></div>
+        </div>
+
+        <div role="tabpanel" id="tdPanelMachine" aria-labelledby="tdTabMachine">
+            <div class="td-row">
+                <label>対象の月 <select id="tdMachineMonth"></select></label>
+                <label>比較する順位 <select id="tdCompare"></select></label>
+            </div>
+            <div data-block="machine" data-title="機種別の成績（全台）"></div>
+            <p class="td-note" id="tdMachineChartNote"></p>
+            <div class="td-chart"><canvas id="tdMachineChart" role="img"></canvas></div>
+            <div data-block="matrix" data-title="機種 × 凹み順位"></div>
+
+            <h3>機種ごとの詳細</h3>
+            <div class="td-row"><label>機種 <select id="tdPick"></select></label></div>
+            <div class="td-chart"><canvas id="tdPickRankChart" role="img"></canvas></div>
+            <div data-block="pickRank" data-title="選んだ機種の順位別成績"></div>
+            <div class="td-chart"><canvas id="tdPickMonthChart" role="img"></canvas></div>
+            <div data-block="pickMonth" data-title="選んだ機種の月ごとの成績（全台）"></div>
+        </div>
+    </div>
+</div>
+<p class="td-sr" id="tdLive" aria-live="polite"></p>

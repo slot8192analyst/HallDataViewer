@@ -39,7 +39,14 @@ var Router = (function() {
             onShow: null
         },
 
-        // 解析（トレンド）
+        // 傾向分析（param は画面の状態）
+        tendency: {
+            tabId: 'tendency',
+            init: function() { Tendency.init(); },
+            onShow: function(param) { Tendency.show(param); }
+        },
+
+        // 累積（トレンド）
         analysis: {
             tabId: 'analysis',
             init: function() {
@@ -156,6 +163,7 @@ var Router = (function() {
 
     // 状態フラグ
     var _initialized = {};   // ページごとの init 済みフラグ
+    var baseTitle = null;    // config.js が設定したサイトのタイトル
     var _loaded = {};        // ページごとのパーシャル挿入済みフラグ
 
     // ----------------
@@ -234,6 +242,10 @@ var Router = (function() {
                 _initialized[pageName] = true;
                 if (typeof page.init === 'function') page.init();
             }
+
+            if (baseTitle === null) baseTitle = document.title;
+            var pageTitle = { tendency: '傾向分析', analysis: '累積' }[pageName];
+            document.title = (pageTitle ? pageTitle + ' | ' : '') + baseTitle;
 
             // 表示のたびに onShow（param を渡す）
             if (typeof page.onShow === 'function') page.onShow(param);
