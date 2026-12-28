@@ -919,7 +919,7 @@ function showCopyToast(message, isError) {
 }
 
 // ===================
-// 複数選択可能な機種フィルター（プリセット対応版）
+// 複数選択可能な機種フィルター
 // ===================
 
 function initMultiSelectMachineFilter(containerId, options, placeholder, onChange) {
@@ -941,16 +941,13 @@ function initMultiSelectMachineFilter(containerId, options, placeholder, onChang
                     '<button type="button" class="multi-select-btn deselect-all">全解除</button>' +
                 '</div>' +
                 '<div class="multi-select-threshold">' +
-                    '<input type="number" class="multi-select-threshold-input" placeholder="台数" min="1" value="">' +
+                    '<input type="number" class="multi-select-threshold-input threshold-min" min="1" step="1" inputmode="numeric" aria-label="台数の下限">' +
                     '<span class="multi-select-threshold-label">台以上</span>' +
+                    '<input type="number" class="multi-select-threshold-input threshold-max" min="1" step="1" inputmode="numeric" aria-label="台数の上限">' +
+                    '<span class="multi-select-threshold-label">台以下</span>' +
                     '<button type="button" class="multi-select-btn select-by-count">選択</button>' +
                 '</div>' +
-                '<div class="multi-select-preset-section">' +
-                    '<div class="preset-row">' +
-                        '<select class="preset-select"><option value="">プリセット選択...</option></select>' +
-                        '<button type="button" class="multi-select-btn preset-apply-btn" title="このプリセットの機種をまとめてON/OFF">適用</button>' +
-                    '</div>' +
-                '</div>' +
+                '<div class="multi-select-threshold-error" role="alert"></div>' +
             '</div>' +
             '<div class="multi-select-options"></div>' +
         '</div>';
@@ -963,99 +960,14 @@ function initMultiSelectMachineFilter(containerId, options, placeholder, onChang
     var optionsContainer = container.querySelector('.multi-select-options');
     var selectAllBtn = container.querySelector('.select-all');
     var deselectAllBtn = container.querySelector('.deselect-all');
-    var thresholdInput = container.querySelector('.multi-select-threshold-input');
+    var minInput = container.querySelector('.threshold-min');
+    var maxInput = container.querySelector('.threshold-max');
+    var thresholdError = container.querySelector('.multi-select-threshold-error');
     var selectByCountBtn = container.querySelector('.select-by-count');
-
-    // プリセットUI要素
-    var presetSelect = container.querySelector('.preset-select');
-    var presetApplyBtn = container.querySelector('.preset-apply-btn');
 
     var selectedValues = new Set();
     var isOpen = false;
     var currentOptions = options;
-
-    // ========== プリセット機能 ==========
-
-    function getAvailableMachineNames() {
-        return currentOptions.map(function(opt) { return opt.value; });
-    }
-
-    function escapeHtmlPreset(str) {
-        if (!str) return '';
-        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-
-    function populatePresetSelect() {
-        if (!presetSelect) return;
-        if (typeof MachinePreset === 'undefined') return;
-
-        var allPresets = MachinePreset.getAll();
-        var available = getAvailableMachineNames();
-
-        var html = '<option value="">プリセット選択...</option>';
-
-        var builtins = allPresets.filter(function(p) { return p.type === 'builtin'; });
-        if (builtins.length > 0) {
-            html += '<optgroup label="📌 固定プリセット">';
-            builtins.forEach(function(p) {
-                var matchCount = MachinePreset.resolve(p, available, currentOptions).length;
-                html += '<option value="' + p.id + '">' + escapeHtmlPreset(p.name) + ' (' + matchCount + '機種)</option>';
-            });
-            html += '</optgroup>';
-        }
-
-        var users = allPresets.filter(function(p) { return p.type === 'user'; });
-        if (users.length > 0) {
-            html += '<optgroup label="⭐ マイプリセット">';
-            users.forEach(function(p) {
-                var matchCount = MachinePreset.resolve(p, available, currentOptions).length;
-                html += '<option value="' + p.id + '">' + escapeHtmlPreset(p.name) + ' (' + matchCount + '機種)</option>';
-            });
-            html += '</optgroup>';
-        }
-
-        presetSelect.innerHTML = html;
-    }
-
-    function applyPreset() {
-        if (!presetSelect || !presetSelect.value) {
-            showCopyToast('プリセットを選択してください', true);
-            return;
-        }
-        if (typeof MachinePreset === 'undefined') return;
-
-        var allPresets = MachinePreset.getAll();
-        var preset = allPresets.find(function(p) { return p.id === presetSelect.value; });
-
-        if (!preset) {
-            showCopyToast('プリセットが見つかりません', true);
-            return;
-        }
-
-        var available = getAvailableMachineNames();
-        var matched = MachinePreset.resolve(preset, available, currentOptions);
-
-        if (matched.length === 0) {
-            showCopyToast('該当する機種がありません', true);
-            return;
-        }
-
-        // プリセットの機種が全部すでにチェック済みかどうかで ON/OFF を切り替える（トグル）
-        var allSelected = matched.every(function(m) { return selectedValues.has(m); });
-
-        if (allSelected) {
-            matched.forEach(function(m) { selectedValues.delete(m); });
-        } else {
-            matched.forEach(function(m) { selectedValues.add(m); });
-        }
-
-        renderOptions(searchInput ? searchInput.value : '');
-        updateDisplay();
-        if (onChange) onChange(getSelectedValues());
-
-        var verb = allSelected ? 'のチェックを解除' : 'をチェック';
-        showCopyToast('「' + preset.name + '」' + matched.length + '機種' + verb);
-    }
 
     // ========== 機種リスト描画 ==========
 
@@ -1155,7 +1067,7 @@ function initMultiSelectMachineFilter(containerId, options, placeholder, onChang
         display.classList.add('open');
         searchInput.value = '';
         renderOptions();
-        populatePresetSelect();
+        clearThresholdError();
         setTimeout(function() { searchInput.focus(); }, 10);
     }
 
@@ -1193,42 +1105,58 @@ function initMultiSelectMachineFilter(containerId, options, placeholder, onChang
         if (onChange) onChange(getSelectedValues());
     }
 
+    function clearThresholdError() {
+        thresholdError.textContent = '';
+        minInput.classList.remove('invalid');
+        maxInput.classList.remove('invalid');
+    }
+
+    // 入力し直してもらう: 理由を表示し、該当欄を赤枠にしてフォーカスする
+    function showThresholdError(message, inputs) {
+        clearThresholdError();
+        thresholdError.textContent = message;
+        inputs.forEach(function(input) { input.classList.add('invalid'); });
+        inputs[0].focus();
+        inputs[0].select();
+    }
+
+    // 空欄は null（指定なし）、1以上の整数でなければ NaN
+    function readCount(input) {
+        if (input.validity.badInput) return NaN;
+        if (input.value === '') return null;
+        var n = Number(input.value);
+        return (Number.isInteger(n) && n >= 1) ? n : NaN;
+    }
+
     function selectByCount() {
-        var threshold = parseInt(thresholdInput.value) || 0;
-        if (threshold <= 0) {
-            showCopyToast('台数を入力してください', true);
+        var min = readCount(minInput);
+        var max = readCount(maxInput);
+        clearThresholdError();
+
+        if (Number.isNaN(min)) return showThresholdError('1以上の整数を入力してください', [minInput]);
+        if (Number.isNaN(max)) return showThresholdError('1以上の整数を入力してください', [maxInput]);
+        if (min === null && max === null) return showThresholdError('台数を入力してください', [minInput]);
+        if (min !== null && max !== null && min > max) {
+            return showThresholdError('下限が上限を超えています。入力し直してください', [minInput, maxInput]);
+        }
+
+        var matched = currentOptions.filter(function(opt) {
+            var count = opt.count || 0;
+            return (min === null || count >= min) && (max === null || count <= max);
+        });
+        var range = (min === null ? '' : min + '台以上') + (max === null ? '' : max + '台以下');
+
+        // 該当なしのときは選択を変えない（全解除＝全機種表示になってしまうため）
+        if (matched.length === 0) {
+            showCopyToast(range + 'の機種がありません', true);
             return;
         }
 
-        var selectedCount = 0;
-        var deselectedCount = 0;
-
-        currentOptions.forEach(function(opt) {
-            var count = opt.count || 0;
-            if (count >= threshold) {
-                selectedValues.add(opt.value);
-                selectedCount++;
-            } else {
-                if (selectedValues.has(opt.value)) {
-                    selectedValues.delete(opt.value);
-                    deselectedCount++;
-                }
-            }
-        });
-
+        selectedValues = new Set(matched.map(function(opt) { return opt.value; }));
         renderOptions(searchInput.value);
         updateDisplay();
         if (onChange) onChange(getSelectedValues());
-
-        if (selectedCount > 0) {
-            var message = threshold + '台以上の' + selectedCount + '機種を選択';
-            if (deselectedCount > 0) {
-                message += '、' + deselectedCount + '機種の選択を解除しました';
-            }
-            showCopyToast(message);
-        } else {
-            showCopyToast(threshold + '台以上の機種がありません', true);
-        }
+        showCopyToast(range + 'の' + matched.length + '機種を選択');
     }
 
     // ========== イベントリスナー ==========
@@ -1269,27 +1197,18 @@ function initMultiSelectMachineFilter(containerId, options, placeholder, onChang
         selectByCount();
     });
 
-    thresholdInput.addEventListener('click', function(e) {
-        e.stopPropagation();
-    });
-
-    thresholdInput.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            selectByCount();
-        }
-    });
-
-    // プリセットイベント
-    if (presetSelect) {
-        presetSelect.addEventListener('click', function(e) { e.stopPropagation(); });
-    }
-    if (presetApplyBtn) {
-        presetApplyBtn.addEventListener('click', function(e) {
+    [minInput, maxInput].forEach(function(input) {
+        input.addEventListener('click', function(e) {
             e.stopPropagation();
-            applyPreset();
         });
-    }
+        input.addEventListener('input', clearThresholdError);
+        input.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                selectByCount();
+            }
+        });
+    });
 
     document.addEventListener('click', function(e) {
         if (!container.contains(e.target) && isOpen) {
@@ -1332,14 +1251,14 @@ function initMultiSelectMachineFilter(containerId, options, placeholder, onChang
             selectedValues = new Set(Array.from(selectedValues).filter(function(v) { return validValues.has(v); }));
             if (isOpen) {
                 renderOptions(searchInput.value);
-                populatePresetSelect();
             }
             updateDisplay();
         },
         reset: function() {
             selectedValues.clear();
-            if (thresholdInput) thresholdInput.value = '';
-            if (presetSelect) presetSelect.value = '';
+            minInput.value = '';
+            maxInput.value = '';
+            clearThresholdError();
             renderOptions(searchInput ? searchInput.value : '');
             updateDisplay();
             if (onChange) onChange([]);
@@ -1359,12 +1278,6 @@ function initMultiSelectMachineFilter(containerId, options, placeholder, onChang
             renderOptions(searchInput ? searchInput.value : '');
             updateDisplay();
             if (onChange) onChange(getSelectedValues());
-        },
-        applyPreset: function(presetId) {
-            if (presetSelect) {
-                presetSelect.value = presetId;
-                applyPreset();
-            }
         },
         close: closeDropdown,
         open: openDropdown

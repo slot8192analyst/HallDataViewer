@@ -47,7 +47,7 @@ webapp/
 ├── README.md / CLAUDE.md / CODEMAP.md … 運用メモ・AI向け索引
 ├── DESIGN.md                   … デザインシステム仕様（DevFocus Dark テーマ）
 │
-├── config-sample 相当 → js/config.js … ★サイト設定（ホール名・テーマ・機種プリセット）
+├── config-sample 相当 → js/config.js … ★サイト設定（ホール名・テーマ）
 │
 ├── css/                        … 機能ごとに分割されたスタイル（§5参照）
 │   ├── theme.css               … CSS変数（色）。DESIGN.md の DevFocus Dark に準拠。テーマ切替の起点
@@ -66,7 +66,7 @@ webapp/
 │
 ├── js/                         … アプリ本体（§4で各ファイル詳述）
 │   ├── config.js  utils.js  data.js  chart.js
-│   ├── preset.js  hstag.js  machinebadge.js  bottomsheet.js
+│   ├── hstag.js  machinebadge.js  bottomsheet.js
 │   ├── daily-state.js  daily.js  aim.js  memo.js  analysis.js
 │   ├── calendar.js  island.js  floating-nav.js
 │   ├── promotion.js            … 取材ページ共通モジュール（一覧・詳細・機種マトリクス・全体マトリクス）
@@ -154,7 +154,7 @@ webapp/
 ## 4. JavaScript モジュール詳細
 
 読み込み順序（`index.html` 末尾）＝依存関係の順序：
-`config → utils → data → chart → preset → hstag → machinebadge → bottomsheet → daily-state → daily → aim → memo → analysis → calendar → island → promotion → board → router → app`
+`config → utils → data → chart → hstag → machinebadge → bottomsheet → daily-state → daily → aim → memo → analysis → calendar → island → promotion → board → router → app`
 
 > `router.js` は全ページJSの後・`app.js` の直前に読み込む。`app.js` の `init()` 末尾で `Router.start()` を呼ぶことで初期表示が確定する。
 
@@ -169,11 +169,10 @@ webapp/
 
 | ファイル | 行数目安 | 役割 | 主な公開関数 / オブジェクト |
 |----------|---------|------|------------------------------|
-| **config.js** | ~166 | サイト設定。**編集の入口**（ホール名・テーマ・色・機種プリセット）。非AT機種リスト `NON_AT_MACHINES` を冒頭に定義 | `SITE_CONFIG`, `NON_AT_MACHINES` |
+| **config.js** | ~166 | サイト設定。**編集の入口**（ホール名・テーマ・色） | `SITE_CONFIG` |
 | **utils.js** | ~2500 | 共通基盤。**最重要・最大**。データストア定義、日付処理、ソート、テーブル描画、CSV/コピー、検索付きセレクト、イベント/位置データ処理。機種フィルター部品 `initMultiSelectMachineFilter` を生成 | `HallData`, `sortFilesByDate`, `formatDate`, `parseDateFromFilename`, `renderTable`, `convertToCSV`, `copyToClipboard`, `downloadAsCSV`, `initMultiSelectMachineFilter`, `loadEventData`, `getEventsForDate`, `loadPositionData`, `getPositionTags`, `HallData.utils.getUnitStatus/getUnitAge/getMachineAge/getUnitDisplayStatus/getUnitDisplayStatuses` |
 | **data.js** | ~460 | データ読み込み・キャッシュ・ローディング進捗・日付/機種セレクタ生成 | `loadInitialData`, `loadRemainingDataInBackground`, `loadMonthlyJSON`, `loadCSV`, `populateDateSelectors`, `populateMachineFilters`, `updateDateNav` |
 | **chart.js** | ~190 | Chart.js ラッパ。解析タブ・カレンダーのトレンドグラフ描画 | `renderTrendChart`, `CHART_COLORS` |
-| **preset.js** | ~282 | 機種フィルタープリセット（固定＋ユーザー定義）管理。判定方式は partial / exact / exclude。除外は `excludeKeywords`（部分一致）と `excludeMachines`（完全一致）の2系統。台数フィルタは `minCount`（下限）/ `maxCount`（上限）で、**選択中の日の設置台数**で判定（`resolve` の第3引数 `machineOptions` の `count` を参照） | `MachinePreset`（IIFE） |
 | **hstag.js** | ~849 | **汎用タグ判定エンジン**。条件（差枚/G数/機械割…）でAND/ORグループ判定。日別タブ等で共用 | `TagEngine`（IIFE） |
 | **machinebadge.js** | ~520 | 機種内順位バッジ（🐙タコだし／💀死に台）。直近N日累積で順位付け。**設置台数別ロジック**: 3台以上=機種内で順位付け、2台=💀のみ1位付与（🐙なし）、1台設置機種=**バッジ非付与**（比較不能のため）。**未ロード日検知**: 集計窓に含まれるがデータ未ロードの日を `missingFiles` として記録し、バッジのツールチップとボトムシートで警告表示。**集計内訳の可視化**: `renderWindowInfo` で「計算に使った日／除外日／未ロード日」を一覧描画。集計期間は選択式（1〜15日）。設定UIは共通ボトムシートに表示 | `MachineBadge`（IIFE。主要: `assignBadges`, `assignBadgesForTrend`, `renderBadgeHtml/Inner`, `renderSettingsHtml`, `setupSettingsEvents`, `getLastWindowInfo`, `renderWindowInfo`） |
 | **bottomsheet.js** | ~90 | **ボトムシート（ハーフモーダル）共通モジュール**。画面下部からスライドインする軽量シート。既存 `.app-modal` とは別系統で、DOM を動的生成する（partials に依存しない）。バッジ設定（日別・凹み推移・狙い台）の表示に共用。DESIGN.md 準拠（`--bg-elevated`・角丸8px・`--transition-normal`・44pxタップターゲット） | `BottomSheet`（IIFE: `create(id, {title})` → `setContent / open / close / isOpen / onOpen`、`get(id)`） |
@@ -238,12 +237,10 @@ webapp/
 - 定義は `localStorage('customTagDefinitions')` に保存
 - 主に日別タブで利用
 
-### 機種フィルタープリセット（`preset.js` / `MachinePreset`）
-- 日別・解析の各タブ共通の機種フィルター部品（`utils.js` の `initMultiSelectMachineFilter`）から、プリセット選択 → 適用で利用。（狙い台シートの機種除外機能は廃止済み）
-- 固定プリセットは `config.js` の `SITE_CONFIG.machinePresets` で定義
-- 判定方式 `matchMode`: `partial`（部分一致）/ `exact`（`machines` 完全一致）/ `exclude`（除外方式）
-- 除外方式の補助: `excludeKeywords`（部分一致除外）/ `excludeMachines`（完全一致除外）
-- 台数で絞る: `minCount`（下限）/ `maxCount`（上限）。**選択中の日**の設置台数で判定
+### 機種フィルターの台数指定（`utils.js` / `initMultiSelectMachineFilter`）
+- 「x台以上 y台以下」で機種をまとめて選択（日別・解析で共通）。台数は**選択中の日**の設置台数
+- 片方が空欄ならその側は指定なし。x = y は可、x > y は入力し直し
+- 該当機種が無い場合は選択を変えない
 
 ### 機種内バッジ（`machinebadge.js` / `MachineBadge`）
 - その日を含む**直近N日間の累積差枚（or G数）**で同一機種内の順位を算出
@@ -288,7 +285,7 @@ webapp/
 
 ### 状態の永続化
 - **日別タブ**: `DailyState`（`daily-state.js`）が `localStorage('dailyTabState')` とURLクエリに保存
-- **タグ定義 / プリセット / バッジ設定 / 表示列**: それぞれ専用の `localStorage` キー
+- **タグ定義 / バッジ設定 / 表示列**: それぞれ専用の `localStorage` キー
 - **狙い台シート / 取材掲示板の作成者名**: `localStorage('aimSheetAuthor')`（board.js と aim.js で共用）
 - **狙い台シート**: `localStorage('aimSheetState')` + Cloudflare D1
 
@@ -313,10 +310,8 @@ webapp/
 
 | やりたいこと | 触るファイル |
 |--------------|--------------|
-| ホール名・テーマ色・機種プリセットを変える | `js/config.js`（`SITE_CONFIG`） |
-| 機種フィルターのプリセット内容を変える | `js/config.js`（`SITE_CONFIG.machinePresets` / `NON_AT_MACHINES`） |
-| プリセットの判定ロジック（台数上限・完全一致除外など） | `js/preset.js`（`MachinePreset.resolve` / `resolveExclude`） |
-| 機種フィルターUIのボタン構成・見た目 | `js/utils.js`（`initMultiSelectMachineFilter`）+ `css/components.css`（`.preset-row` 等） |
+| ホール名・テーマ色を変える | `js/config.js`（`SITE_CONFIG`） |
+| 機種フィルターUIのボタン構成・見た目 | `js/utils.js`（`initMultiSelectMachineFilter`）+ `css/components.css`（`.multi-select-threshold` 等） |
 | バッジの台数別ロジック | `js/machinebadge.js`（`assignBadges`） |
 | テーブルの列・並び・見た目（日別） | `js/daily.js` + `css/daily.css` / `css/components.css` |
 | 日付ソートや日付フォーマット | `js/utils.js`（`sortFilesByDate` / `formatDate`） |
@@ -347,7 +342,6 @@ webapp/
 - `dataCache` のキーは `data/YYYY_MM_DD.csv` という**疑似CSVファイル名**（実体はJSON）。`loadCSV()` は実際にはキャッシュ参照のみ。日付URLでは `.csv` を省く（`daily-state.js` の `stripDateFileExt/restoreDateFileExt` で変換、内部キーは従来どおり `.csv` 付き）
 - グローバル変数（`CSV_FILES` 等）と `HallData.store` が**二重管理**。`syncToStore/syncFromStore` で都度同期している。
 - 解析タブ（`analysis.js`）の内部の関数・変数名（`loadTrendData` / `setupTrendEventListeners` / `trendCache` / `activeTrendFilters` など）は trend 由来の名前。
-- プリセットの `exact` / `excludeMachines` はデータの `機種名` と**完全一致**が前提。表記ゆれがあるとマッチしないため、機種追加時は実データと突き合わせて都度修正する運用。
 - バッジの台数別ロジックは日別タブ（`assignBadges`）のみ。解析タブ（`assignBadgesForTrend`）は従来の機種内順位のまま二系統が併存している。
 - 狙い台シート・取材掲示板のクラウド保存はそれぞれ `aim.js` の `AIM_API_URL`、`board.js` の `BOARD_API_URL` にハードコードされた Cloudflare Worker URL に依存。Worker/D1 未デプロイ時は localStorage 保存のみ動作し、クラウド操作は失敗する。
 - **パーシャルの fetch は http 配信が前提**。`file://` で index.html を直接開くと CORS で各ページが読み込めず空表示になる。ローカル確認は `python -m http.server` 等を使う。
@@ -370,8 +364,8 @@ webapp/
 > 例:「日別タブのソートに新しい項目を追加したい」
 > → 読ませるファイル: `ARCHITECTURE.md` + `js/daily.js`（必要なら `index.html` の `#sortBy`）
 >
-> 例:「機種プリセットを増やしたい」
-> → 読ませるファイル: `ARCHITECTURE.md` + `js/config.js`（+ `js/preset.js`）
+> 例:「サイトのテーマ色を変えたい」
+> → 読ませるファイル: `ARCHITECTURE.md` + `js/config.js`
 >
 > 例:「狙い台シートのゾーンや画像レイアウトを変えたい」
 > → 読ませるファイル: `ARCHITECTURE.md` + `js/aim.js`（+ `css/aim.css`）

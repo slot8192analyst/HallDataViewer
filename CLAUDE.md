@@ -164,7 +164,6 @@ js/aim.js          狙い台シート ★巨大
 js/calendar.js     カレンダー
 js/island.js       島図
 js/machinebadge.js 機種内バッジ
-js/preset.js       機種プリセット
 js/memo.js         着席メモ
 js/board.js        取材掲示板
 js/promotion.js    取材ページ

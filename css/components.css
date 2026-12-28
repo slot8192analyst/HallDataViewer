@@ -551,15 +551,16 @@
 /* 台数選択 */
 .multi-select-threshold {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     margin-top: var(--space-2);
 }
 
 .multi-select-threshold-input {
-    width: 80px;
-    min-width: 80px;
-    max-width: 80px;
+    width: 64px;
+    min-width: 0;
+    max-width: 64px;
     padding: var(--space-2);
     text-align: center;
     font-size: var(--font-size-sm);
@@ -579,6 +580,21 @@
     color: var(--text-muted);
 }
 
+.multi-select-threshold-input.invalid,
+.multi-select-threshold-input.invalid:focus {
+    border-color: var(--color-danger);
+}
+
+.multi-select-threshold-error {
+    margin-top: var(--space-1);
+    font-size: var(--font-size-sm);
+    color: var(--color-danger);
+}
+
+.multi-select-threshold-error:empty {
+    display: none;
+}
+
 .multi-select-threshold-label {
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
@@ -591,59 +607,6 @@
     padding: 6px 12px;
     min-width: auto;
 }
-
-/* ===================
-   機種フィルタープリセット
-   =================== */
-.multi-select-preset-section {
-    margin-top: var(--space-2);
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--border-color);
-}
-
-.preset-row {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-}
-
-.preset-row .preset-select {
-    flex: 1;
-    padding: var(--space-2);
-    font-size: var(--font-size-sm);
-    background: var(--bg-base);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    color: var(--text-primary);
-    min-width: 0;
-}
-
-.preset-row .preset-select:focus {
-    outline: none;
-    border-color: var(--primary-color);
-}
-
-/* .preset-apply-btn: Primary相当（プリセット適用） — btn-primary に角丸・ふんわりを合わせる */
-.preset-row .preset-apply-btn {
-    min-height: 44px;             /* btn-primary と同じ最小高さ */
-    padding: 0 var(--space-3);    /* 直書き 6px/10px → 変数に統一 */
-    font-size: var(--font-size-sm);
-    font-weight: 500;
-    background: var(--primary-color);
-    border-color: var(--primary-hover);
-    border-radius: var(--radius-md);   /* 角丸を md に統一 */
-    color: var(--on-primary);
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-.preset-row .preset-apply-btn:hover {
-    background: var(--primary-hover);
-}
-
-/* 旧・機種フィルターの💾保存・⚙️管理UI（.preset-save-btn / .preset-manage-btn /
-   .preset-manage-panel 系 / .preset-action-btn 系）は、当該ボタンと
-   preset.js のユーザープリセットCRUD廃止に伴い未使用となったため削除。 */
 
 /* ===================
    位置タグ
@@ -1569,17 +1532,6 @@ td:has(.position-tags) {
     .tag-defs-actions {
         flex-direction: column;
         align-items: stretch;
-    }
-
-    /* プリセット */
-    .preset-row .preset-select {
-        flex: 1;
-    }
-
-    .preset-row .preset-apply-btn {
-        flex: 0 0 auto;
-        min-height: var(--btn-touch-high);   /* Primary相当 → 高優先度 72px */
-        font-size: var(--font-size-lg);
     }
 
     /* multi-select内ボタン */

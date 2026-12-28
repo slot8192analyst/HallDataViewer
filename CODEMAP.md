@@ -1,6 +1,6 @@
 # CODEMAP — 軽量コード地図（自動生成・手編集禁止）
 
-生成: 2026-12-28 09:43 JST / `python3 tools/gen_codemap.py`
+生成: 2026-12-28 09:51 JST / `python3 tools/gen_codemap.py`
 
 ## 使い方（AIも人間もまずここを読む）
 
@@ -24,12 +24,12 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 |---|--:|--:|:--:|
 | `js/aim.js` | 2455 | ~37,691 | ⛔全読み禁止 |
 | `js/daily.js` | 2377 | ~31,954 | ⛔全読み禁止 |
-| `js/utils.js` | 2209 | ~24,200 | ⛔全読み禁止 |
+| `js/utils.js` | 2122 | ~23,305 | ⛔全読み禁止 |
 | `js/analysis.js` | 1232 | ~20,870 | ⛔全読み禁止 |
 | `js/island.js` | 1330 | ~18,179 | ⚠️部分のみ |
-| `ARCHITECTURE.md` | 473 | ~16,202 | ⚠️部分のみ |
+| `ARCHITECTURE.md` | 467 | ~15,687 | ⚠️部分のみ |
 | `js/promotion.js` | 997 | ~14,546 | ⚠️部分のみ |
-| `css/components.css` | 1741 | ~13,604 | ⚠️部分のみ |
+| `css/components.css` | 1693 | ~13,080 | ⚠️部分のみ |
 | `js/calendar.js` | 973 | ~12,118 | ⚠️部分のみ |
 | `js/machinebadge.js` | 722 | ~11,426 | ⚠️部分のみ |
 | `events.json` | 1170 | ~11,380 | ⚠️部分のみ |
@@ -43,27 +43,26 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `js/memo.js` | 428 | ~5,708 | ✅ |
 | `DESIGN.md` | 334 | ~4,860 | ✅ |
 | `css/island.css` | 686 | ~4,685 | ✅ |
-| `CODEMAP.md` | 225 | ~4,667 | ✅ |
+| `CODEMAP.md` | 225 | ~4,673 | ✅ |
 | `js/daily-state.js` | 355 | ~4,366 | ✅ |
 | `js/router.js` | 332 | ~4,104 | ✅ |
 | `css/promotion.css` | 397 | ~3,657 | ✅ |
 | `css/machinebadge.css` | 422 | ~3,491 | ✅ |
 | `js/board.js` | 229 | ~3,420 | ✅ |
-| `index.html` | 193 | ~3,268 | ✅ |
+| `index.html` | 192 | ~3,254 | ✅ |
 | `partials/analysis.html` | 194 | ~2,892 | ✅ |
 | `partials/aim.html` | 118 | ~2,681 | ✅ |
 | `css/memo.css` | 205 | ~2,485 | ✅ |
 | `js/floating-nav.js` | 213 | ~2,455 | ✅ |
-| `js/preset.js` | 202 | ~2,428 | ✅ |
 | `partials/daily.html` | 161 | ~2,406 | ✅ |
 | `js/chart.js` | 190 | ~2,358 | ✅ |
-| `js/config.js` | 166 | ~1,939 | ✅ |
 | `css/theme.css` | 132 | ~1,624 | ✅ |
 | `js/app.js` | 133 | ~1,520 | ✅ |
 | `js/bottomsheet.js` | 97 | ~1,179 | ✅ |
 | `partials/island.html` | 64 | ~923 | ✅ |
 | `partials/calendar.html` | 50 | ~808 | ✅ |
 | `partials/promotion/promotion.html` | 34 | ~688 | ✅ |
+| `js/config.js` | 43 | ~425 | ✅ |
 | `files.json` | 28 | ~207 | ✅ |
 | `partials/promotion/zombie.html` | 3 | ~61 | ✅ |
 | `partials/promotion/yokai.html` | 3 | ~60 | ✅ |
@@ -101,8 +100,8 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 **`js/chart.js`** 190行/~2,358tok 関数10個
 　L1 グラフ描画モジュール
 
-**`js/config.js`** 166行/~1,939tok 関数0個
-　L1 非AT機種リスト / L3 ジャグラー系・ハナハナ沖スロ系・アクロス系の機種一覧。 / L35 サイト設定 / L57 機種フィルタープリセット（固定） / L59 matchMode: / L147 設定を適用
+**`js/config.js`** 43行/~425tok 関数0個
+　L1 サイト設定 / L24 設定を適用
 
 **`js/daily-state.js`** 355行/~4,366tok 関数19個
 　L1 日別タブ 状態管理モジュール
@@ -128,17 +127,14 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 **`js/memo.js`** 428行/~5,708tok 関数27個
 　L1 着席メモ（SeatMemo） / L31 ストレージ（ローカル） / L47 メモ操作（ローカル） / L80 バッジ生成（日別タブ・メモ列で共用） / L116 クラウド（D1 / Workers・任意） / L177 入力フォーム（日別モーダル・ヒートマップ共用） / L272 入力モーダル（日別タブ用・動的生成） / L363 日付ラベル / L384 初期化 / L405 ヘルパ
 
-**`js/preset.js`** 202行/~2,428tok 関数6個
-　L1 機種フィルタープリセット管理 / L8 ストレージ / L25 固定プリセット / L47 全プリセット取得 / L58 マッチング / L194 公開API
-
 **`js/promotion.js`** 997行/~14,546tok ⚠️ 関数44個 — 公開 `window.Promotion`
 　L1 取材ページ共通モジュール（promotion.js） / L57 events 取得（ストア優先 → 無ければ自前 fetch してキャッシュ） / L96 日付・キャッシュ・データ抽出 / L149 集計ヘルパー / L182 その日の全台ランキング集計 / L253 描画エントリ（events を取得してから描く） / L275 開催日一覧（カード ＋ 対象機種マトリクス） / L365 対象機種マトリクス（縦:機種 × 横:開催日） / L449 全体マトリクス（4取材を1枚に統合） / L620 詳細ページ（テーブル＋サマリーバー） / L647 その日の全台ランキング描画 / L776 特定日ページ（tokutei） / L980 ユーティリティ
 
 **`js/router.js`** 332行/~4,104tok 関数22個 — 公開 `window.Router`
 　L1 ハッシュルーター（完全版 / パラメータ対応 #page/param） / L100 取材（promotion）
 
-**`js/utils.js`** 2209行/~24,200tok ⛔ 関数111個 — 公開 `window.HallData`
-　L1 名前空間とグローバル状態管理 / L73 統一ソート関数 / L319 後方互換性のためのエイリアス / L372 ユーティリティ関数 / L443 テーブル描画 / L492 検索可能セレクトボックス / L733 共通コピー・ダウンロード機能 / L921 複数選択可能な機種フィルター（プリセット対応版） / L977 プリセット機能 / L1060 機種リスト描画 / L1234 イベントリスナー / L1375 機種ごとの台数を取得 / L1416 イベント関連（共通） / L1646 イベントバッジ描画（統一版） …他4件
+**`js/utils.js`** 2122行/~23,305tok ⛔ 関数109個 — 公開 `window.HallData`
+　L1 名前空間とグローバル状態管理 / L73 統一ソート関数 / L319 後方互換性のためのエイリアス / L372 ユーティリティ関数 / L443 テーブル描画 / L492 検索可能セレクトボックス / L733 共通コピー・ダウンロード機能 / L921 複数選択可能な機種フィルター / L972 機種リスト描画 / L1162 イベントリスナー / L1288 機種ごとの台数を取得 / L1329 イベント関連（共通） / L1559 イベントバッジ描画（統一版） / L1674 日付セレクター用イベント表示（共通） …他3件
 
 ---
 
@@ -147,7 +143,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 - `css/aim.css` 798行/~8,622tok （セレクタ210個）
 - `css/analysis.css` 960行/~8,251tok （セレクタ178個）
 - `css/calendar.css` 1027行/~6,884tok （セレクタ178個）
-- `css/components.css` 1741行/~13,604tok （セレクタ241個）
+- `css/components.css` 1693行/~13,080tok （セレクタ235個）
 - `css/daily.css` 1220行/~10,021tok （セレクタ188個）
 - `css/island.css` 686行/~4,685tok （セレクタ103個）
 - `css/machinebadge.css` 422行/~3,491tok （セレクタ63個）
@@ -160,7 +156,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 
 ## 4. partials/ 一覧（id の位置は `tools/find.sh '#myId'`）
 
-- `index.html` 193行/~3,268tok （id 21個）
+- `index.html` 192行/~3,254tok （id 21個）
 - `partials/aim.html` 118行/~2,681tok （id 30個）
 - `partials/analysis.html` 194行/~2,892tok （id 41個）
 - `partials/calendar.html` 50行/~808tok （id 8個）
