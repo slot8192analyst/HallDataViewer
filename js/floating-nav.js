@@ -79,8 +79,10 @@ var FloatingNav = (function () {
     function _showBtn(show) {
         if (show) {
             _btn.classList.add('visible');
+            _btn.inert = false;
         } else {
             _btn.classList.remove('visible');
+            _btn.inert = true;
             // ボタン非表示時にモーダルも閉じる
             if (_isOpen) _closeModal();
         }
@@ -114,13 +116,23 @@ var FloatingNav = (function () {
             });
         });
 
-        // ESCキー
+        // ESCキーで閉じる / Tab は開いている間モーダル内で循環
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && _isOpen) _closeModal();
+            if (!_isOpen) return;
+            if (e.key === 'Escape') _closeModal();
+            else if (e.key === 'Tab') _trapFocus(e);
         });
 
         // ハーフモーダル上でのスワイプダウン → 閉じる
         _setupSwipeClose();
+    }
+
+    function _trapFocus(e) {
+        var items = Array.prototype.slice.call(_modal.querySelectorAll('button'));
+        var index = items.indexOf(document.activeElement);
+        var next = index === -1 ? 0 : index + (e.shiftKey ? -1 : 1);
+        e.preventDefault();
+        items[(next + items.length) % items.length].focus({ preventScroll: true });
     }
 
     // ---- モーダル開く ----
@@ -131,6 +143,10 @@ var FloatingNav = (function () {
         _modal.classList.add('open');
         _btn.classList.add('open');          // ✕ アニメーション
         document.body.style.overflow = 'hidden';
+        _modal.inert = false;
+        _btn.setAttribute('aria-expanded', 'true');
+        var closeBtn = document.getElementById('half-modal-close');
+        if (closeBtn) closeBtn.focus({ preventScroll: true });
     }
 
     // ---- モーダル閉じる ----
@@ -140,6 +156,12 @@ var FloatingNav = (function () {
         _modal.classList.remove('open');
         _btn.classList.remove('open');
         document.body.style.overflow = '';
+        // フォーカスがモーダル内にあれば、inert にする前に開閉ボタンへ戻す
+        if (_modal.contains(document.activeElement) && _btn.classList.contains('visible')) {
+            _btn.focus({ preventScroll: true });
+        }
+        _modal.inert = true;
+        _btn.setAttribute('aria-expanded', 'false');
     }
 
     // ---- 現在ページの強調表示 & ラベル更新 ----

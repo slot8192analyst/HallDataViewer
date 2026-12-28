@@ -735,6 +735,33 @@ tr:nth-child(odd) {
     visibility: hidden;
 }
 
+/* データ読み込み失敗時のエラー欄（[hidden] を活かすため display は指定しない） */
+.load-error {
+    max-width: 480px;
+    margin: var(--space-8) auto;
+    padding: var(--space-6) var(--space-4);
+    text-align: center;
+    color: var(--text-primary);
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-md);
+}
+
+.load-error p { margin: 0 0 var(--space-3); }
+.load-error-title { font-weight: 700; }
+
+.load-error-reload {
+    min-height: 44px;
+    padding: var(--space-2) var(--space-6);
+    background: var(--primary-color);
+    color: var(--on-primary);
+    border: 1px solid var(--primary-hover);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
 .loading-content {
     text-align: center;
     padding: var(--space-8);
@@ -1129,14 +1156,17 @@ tr:nth-child(odd) {
     cursor: pointer;
     padding: 0;
     transition: opacity var(--transition-fast), transform var(--transition-fast),
-                background var(--transition-fast);
+                background var(--transition-fast), visibility 0s linear 0.2s;
     -webkit-tap-highlight-color: transparent;
-    /* 初期は非表示（hidden 属性でも制御するが、アニメのため opacity も使う） */
+    /* 初期は非表示。visibility はフェード完了後に切り替える */
+    visibility: hidden;
     opacity: 0;
     pointer-events: none;
 }
 
 .floating-menu-btn.visible {
+    visibility: visible;
+    transition-delay: 0s;
     opacity: 1;
     pointer-events: auto;
 }
@@ -1209,7 +1239,8 @@ tr:nth-child(odd) {
     /* 初期位置: 画面下に隠れている */
     transform: translateY(100%);
     pointer-events: none;   /* 閉じている間はクリックを透過 */
-    transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+    visibility: hidden;     /* 閉じるアニメーション後に非表示 */
+    transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0.32s;
 
     /* 最大高さ: 画面の55% */
     max-height: 55vh;
@@ -1219,6 +1250,8 @@ tr:nth-child(odd) {
 }
 
 .half-modal.open {
+    visibility: visible;
+    transition-delay: 0s;
     transform: translateY(0);
     pointer-events: auto;   /* 開いているときだけ受け取る */
 }
@@ -1349,10 +1382,10 @@ tr:nth-child(odd) {
     }
 }
 
-/* PC広幅: 7列 */
+/* PC広幅: 8列（全項目を1行に並べる） */
 @media (min-width: 769px) {
     .half-modal-nav {
-        grid-template-columns: repeat(7, 1fr);
+        grid-template-columns: repeat(8, 1fr);
     }
 
     .half-modal {

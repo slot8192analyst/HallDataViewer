@@ -19,7 +19,7 @@
 | フォント | [Google Fonts: Inter](https://fonts.google.com/specimen/Inter)（CDN読み込み、400/500/600/700）|
 | データ | `data/YYYY_MM.json`（月別の台データ）を `fetch` で読み込み。**実データはすべて JSON** |
 | 状態保存 | `localStorage` + URLクエリパラメータ（タグ・フィルター・選択日など）。狙い台シートは追加で **Cloudflare D1**（作成者ごとに端末間共有） |
-| バックエンド | 基本は不要（静的サイト）。狙い台シートの共有のみ **Cloudflare Workers + D1**（`/api/aim`）、取材掲示板のみ **Cloudflare Workers + D1**（`/api/board`）を利用 |
+| バックエンド | 基本は不要（静的サイト）。狙い台シートの共有のみ **Cloudflare Workers + D1**（`/api/aim`）を利用 |
 | データ変換 | `converter/convert_csv_to_json.py`（HTML/CSV → 月別JSON、Python） |
 | デザインシステム | `DESIGN.md`（DevFocus Dark）に準拠。カラー変数は `css/theme.css` で一元管理 |
 
@@ -33,7 +33,6 @@
 7. 日別ページでは、各台の「メモ」列セルをタップすると小さなメモ入力モーダル（SeatMemo.openEditor）が開き、「誰が座っていたか」「設定」をその場で記録・共有できる（旧・独立メモタブは廃止）
 8. 日別ページの日付リストには、追加済み最新データの**翌日（仮想日）**が先頭に並ぶ。仮想日は差枚等が空・台番号と機種名のみ（最新実データ日を流用）で、稼働中でも当日のメモを先取りで打てる。後日その日の実データが入ると、同じ日付キーで保存されたメモがそのまま引き継がれる
 9. 日別ページからは「狙い台作成」モーダルを開き、💀凹み台を区分けして1枚画像出力・クラウド共有ができる（`aim.js`）
-10. 取材ページ（tenun/ougi/zombie）および取材ハブ（promotion）では、各ページに**取材掲示板**（`board.js`）が表示され、投稿・編集・削除が可能。`board.js` は `aim.js` と同じ作成者名（`localStorage('aimSheetAuthor')`）を共用する
 
 ---
 
@@ -56,7 +55,7 @@ webapp/
 │   ├── daily.css / analysis.css / calendar.css / island.css
 │   ├── machinebadge.css / aim.css
 │   ├── memo.css                … 着席メモのバッジ／メモ列セル／メモ入力モーダルのスタイル
-│   └── promotion.css           … 取材ページ（カード・マトリクス・詳細テーブル・掲示板）のスタイル
+│   └── promotion.css           … 取材ページ（カード・マトリクス・詳細テーブル）のスタイル
 │
 ├── data/
 │   ├── YYYY_MM.json            … ★本体データ。月単位。{ "YYYY_MM_DD": [ {台レコード}, ... ] }
@@ -70,7 +69,6 @@ webapp/
 │   ├── daily-state.js  daily.js  aim.js  memo.js  analysis.js
 │   ├── calendar.js  island.js  floating-nav.js
 │   ├── promotion.js            … 取材ページ共通モジュール（一覧・詳細・機種マトリクス・全体マトリクス）
-│   ├── board.js                … 取材掲示板モジュール（投稿・編集・削除・Cloudflare D1連携）
 │   └── router.js  app.js
 │
 ├── partials/                   … 各ページのHTML断片（初回アクセス時に router.js が fetch して挿入）
@@ -154,7 +152,7 @@ webapp/
 ## 4. JavaScript モジュール詳細
 
 読み込み順序（`index.html` 末尾）＝依存関係の順序：
-`config → utils → data → chart → hstag → machinebadge → bottomsheet → daily-state → daily → aim → memo → analysis → calendar → island → promotion → board → router → app`
+`config → utils → data → chart → hstag → machinebadge → bottomsheet → daily-state → daily → aim → memo → analysis → calendar → island → promotion → router → app`
 
 > `router.js` は全ページJSの後・`app.js` の直前に読み込む。`app.js` の `init()` 末尾で `Router.start()` を呼ぶことで初期表示が確定する。
 
@@ -184,7 +182,6 @@ webapp/
 | **calendar.js** | ~885 | **カレンダータブ**。月間集計、イベント表示、累積差枚推移グラフ、日別タブへ遷移 | `renderCalendar`, `setupCalendarEventListeners`, `navigateToDailyData` |
 | **island.js** | ~688 | **ヒートマップ（島図）タブ**。`island-config.json`でレイアウト描画、表示モード切替。**未来日も選択可能**: 表示対象は「最新実データ日の翌日〜今日+365日」の毎日ぶんの仮想日（メモ用）＋実データ日（`getFiles`。日別タブの `getDisplayFiles` は翌日1日のみで別物）。仮想日は台一覧を最新実データ日から流用し、着席メモを日付キーで保存できる。⏭ボタンは端末の今日へジャンプ（`findTodayIndex`。今日が範囲外なら最新実データ日）。日付選択カレンダーでは今日に下線 | `IslandMap`（`init/render`） |
 | **promotion.js** | ~789 | **取材ページ共通モジュール**。取材ごとの開催日一覧（カード形式）・詳細（対象機種テーブル＋その日の全台ランキング）・対象機種マトリクス（縦:機種 × 横:開催日）・全体マトリクス（3取材一覧）を描画。`events.json` の `target_machines` / `candidate_machines` を参照。未来日（まだデータなし）は案内のみ表示。取材名定義 `PROMO_NAMES`・カラー定義 `PROMO_COLORS` を保持 | `Promotion`（IIFE: `render`, `renderOverview`, `PROMO_NAMES`, `PROMO_COLORS`, `PROMO_LABELS`） |
-| **board.js** | ~229 | **取材掲示板モジュール**。取材各ページ（tenun/ougi/zombie）および取材ハブ（hub）の `.promo-memo[data-promo="キー"]` をプレースホルダにして投稿・編集・削除を管理。**Cloudflare Workers + D1**（`BOARD_API_URL = /api/board`）に連携。作成者名は `aim.js` と共用（`localStorage('aimSheetAuthor')`） | `Board`（IIFE: `render`） |
 | **app.js** | ~110 | **エントリポイント**。`init()` で全データ初期化後、最後に `Router.start()` を呼ぶ。日別/解析の機種フィルターは起動時に初期化しない（各ページ初回表示時に初期化される）。`populateMachineFilters` は実質空 | `init`, `setupFilterPanelToggle`, `populateMachineFilters` |
 | **router.js** | ~130 | **ハッシュルーター**。`#home/#daily/...` でページ切替。`[data-nav]` のクリックをイベント委譲で遷移。`data-partial` を持つページは初回表示時に `partials/*.html` を fetch して挿入。各ページの `init`（初回1回・DOM挿入後）/ `onShow`（表示のたび）を呼ぶ。`DEFAULT_PAGE='home'` | `Router`（`start/navigate/show`、デバッグ用 `_state`） |
 
@@ -204,7 +201,7 @@ webapp/
 | `machinebadge.css` | 機種内バッジの見た目。加えて**バッジ設定ボトムシート**（`.bottom-sheet` 系）と設定UI・集計内訳（`.mb-window-*`）のスタイルを内包。DESIGN.md（DevFocus Dark）準拠に刷新済み（色変数化・角丸8px・44pxタップターゲット・独自ライトメディアクエリ廃止） |
 | `aim.css` | 狙い台シート（ゾーンボード、チップ、画像出力レイアウト、クラウド操作UI） |
 | `memo.css` | 着席メモのバッジ／メモ列セル／メモ入力モーダル |
-| `promotion.css` | 取材ページ全体（取材カラー変数・開催日カード・対象機種マトリクス・詳細テーブル・取材掲示板）|
+| `promotion.css` | 取材ページ全体（取材カラー変数・開催日カード・対象機種マトリクス・詳細テーブル）|
 
 `config.js` の `customColors` は実行時に CSS変数へ上書き注入される（`theme.css`の変数が初期値）。
 
@@ -222,10 +219,10 @@ webapp/
 | 解析 | `analysis` | analysis.js | 期間内の推移（台別/機種別、合計/平均）、Chart.jsグラフ |
 | カレンダー | `calendar` | calendar.js | 月カレンダーに日別サマリー＋イベント、月間累積差枚推移グラフ |
 | ヒートマップ | `island` | island.js | フロア島図上に差枚/機械割/G数/タグを色分け表示 |
-| 取材ハブ | `promotion` | promotion.js / board.js | 3取材（天運総撃・奥義の矢・ゾンビ狩り）への入口。全体マトリクス（3取材一覧）＋掲示板（hub） |
-| 天運総撃 | `tenun` | promotion.js / board.js | 取材「天運総撃」の開催日一覧・詳細・機種マトリクス・掲示板 |
-| 奥義の矢 | `ougi` | promotion.js / board.js | 取材「奥義の矢」の開催日一覧・詳細・機種マトリクス・掲示板 |
-| ゾンビ狩り | `zombie` | promotion.js / board.js | 取材「ゾンビ狩り」の開催日一覧・詳細・機種マトリクス・掲示板 |
+| 取材ハブ | `promotion` | promotion.js | 3取材（天運総撃・奥義の矢・ゾンビ狩り）への入口。全体マトリクス（3取材一覧） |
+| 天運総撃 | `tenun` | promotion.js | 取材「天運総撃」の開催日一覧・詳細・機種マトリクス |
+| 奥義の矢 | `ougi` | promotion.js | 取材「奥義の矢」の開催日一覧・詳細・機種マトリクス |
+| ゾンビ狩り | `zombie` | promotion.js | 取材「ゾンビ狩り」の開催日一覧・詳細・機種マトリクス |
 
 ---
 
@@ -261,12 +258,11 @@ webapp/
 - 操作: PC=HTML5 Drag&Drop、スマホ=長押しドラッグ＋タップメニューの両対応
 - 保存: `localStorage('aimSheetState')` に自動保存。加えて **Cloudflare Workers + D1**（`AIM_API_URL` = `/api/aim`）に作成者名（`localStorage('aimSheetAuthor')`）ごとに upsert 保存
 
-### 取材ページ（`promotion.js` / `Promotion` ＋ `board.js` / `Board`）
+### 取材ページ（`promotion.js` / `Promotion`）
 - `events.json` の取材イベント（`name` が取材名と一致するもの）を元に開催日一覧・詳細を構築
 - 開催日詳細では `target_machines` / `candidate_machines` を参照し、その日のデータが未ロードの場合は `loadMonthlyJSON` を呼んで再描画
 - **全体マトリクス**（`buildOverviewMatrix`）: 3取材の機種を横断的に一覧表示。取材ハブ（`promotion.html`）の `.promo-overview-mount` に描画
 - **対象機種マトリクス**（`buildMachineMatrix`）: 各取材ページの開催日一覧の下部に機種×日付のマトリクスを描画
-- **取材掲示板**（`Board.render(boardKey)`）: 取材各ページ・ハブに配置した `.promo-memo[data-promo="キー"]` を起点に投稿フォーム＋一覧を動的に組む。Worker URL は `BOARD_API_URL`（`board.js` 冒頭にハードコード）
 - 取材カラー（天運総撃=赤・奥義の矢=青・ゾンビ狩り=緑）は `PROMO_COLORS` と `promotion.css` の `[data-promo="..."]` 変数で一元管理
 
 ### ボトムシート（`bottomsheet.js` / `BottomSheet`）
@@ -286,7 +282,7 @@ webapp/
 ### 状態の永続化
 - **日別タブ**: `DailyState`（`daily-state.js`）が `localStorage('dailyTabState')` とURLクエリに保存
 - **タグ定義 / バッジ設定 / 表示列**: それぞれ専用の `localStorage` キー
-- **狙い台シート / 取材掲示板の作成者名**: `localStorage('aimSheetAuthor')`（board.js と aim.js で共用）
+- **狙い台シート の作成者名**: `localStorage('aimSheetAuthor')`（aim.js）
 - **狙い台シート**: `localStorage('aimSheetState')` + Cloudflare D1
 
 ### パフォーマンス最適化
@@ -330,7 +326,6 @@ webapp/
 | デザインシステムの仕様確認・更新 | `DESIGN.md` |
 | 取材ページの開催日・対象機種を追加 | `events.json`（`target_machines` / `candidate_machines` / `report_url` / `note` を設定） |
 | 取材ページのカラー・見た目 | `css/promotion.css`（`[data-promo="..."]` 変数 / `.promo-*` クラス） |
-| 取材掲示板のAPI接続先を変える | `js/board.js`（`BOARD_API_URL` 定数） |
 | 取材の対象機種マトリクスのロジック | `js/promotion.js`（`buildMachineMatrix` / `buildOverviewMatrix`） |
 | 固定列（機種名・台番号）の幅・固定挙動 | `css/daily.css`（セクション1 + レスポンシブ。width と left を揃える）+ `js/daily.js`（`fixedColClass`） |
 | 表示列フィルタから常に除外する列を変える | `js/daily.js`（`ALWAYS_VISIBLE_COLUMNS`） |
@@ -343,12 +338,11 @@ webapp/
 - グローバル変数（`CSV_FILES` 等）と `HallData.store` が**二重管理**。`syncToStore/syncFromStore` で都度同期している。
 - 解析タブ（`analysis.js`）の内部の関数・変数名（`loadTrendData` / `setupTrendEventListeners` / `trendCache` / `activeTrendFilters` など）は trend 由来の名前。
 - バッジの台数別ロジックは日別タブ（`assignBadges`）のみ。解析タブ（`assignBadgesForTrend`）は従来の機種内順位のまま二系統が併存している。
-- 狙い台シート・取材掲示板のクラウド保存はそれぞれ `aim.js` の `AIM_API_URL`、`board.js` の `BOARD_API_URL` にハードコードされた Cloudflare Worker URL に依存。Worker/D1 未デプロイ時は localStorage 保存のみ動作し、クラウド操作は失敗する。
+- 狙い台シートのクラウド保存は `aim.js` の `AIM_API_URL` にハードコードされた Cloudflare Worker URL に依存。Worker/D1 未デプロイ時は localStorage 保存のみ動作し、クラウド操作は失敗する。
 - **パーシャルの fetch は http 配信が前提**。`file://` で index.html を直接開くと CORS で各ページが読み込めず空表示になる。ローカル確認は `python -m http.server` 等を使う。
 - 各ページのDOMは**初回表示まで存在しない**。起動時に特定ページのDOMへ触る処理を書くと `null` 参照で落ちる。DOM依存の初期化は必ず router の各ページ `init`/`onShow` 側に置く。
 - `partials/*.html` は**外側の `<div id="...">` ラッパーを含めない**（中身のみ）。ラッパーは index.html 側の空コンテナが持つ。
 - `index.html` は要素IDの一覧の正ではなくなった。日別/解析/カレンダー/島図の各要素IDは対応する `partials/*.html` を参照すること（ホームとローディングのみ index.html に直接ある）。
-- `board.js` の `startEdit` 内のキャンセル処理に `null` 参照の可能性がある（`list.closest('.promo-memo')` の戻り値を `loadPosts` に渡している箇所）。現状は `reloadByBoard` で回避しているが、将来の改修時に注意。
 - ボトムシートのスタイルは `machinebadge.css` に同梱している（`.bottom-sheet` 系）。バッジ以外の用途でボトムシートを使う場合は、独立CSS（例: `bottomsheet.css`）への切り出しを検討すること。
 - バッジ設定UIは `BottomSheet`（日別: `ensureDailyBadgeSheet` / `dailyMb*`、狙い台: 開閉パネル `#aimSettingsPanel` / `aimMb*`、解析: `ensureKubiBadgeSheet`）に一本化されている。開閉ボタン（`#openBadgeModal` / `#aimSettingsToggle` / `#openKubiBadgeSettings`）がシートを開く。
 - 日別タブのテーブルは機種名・台番号の2列を左固定（CSS `position: sticky`）している。固定は列名クラス（`.col-fixed-machine` / `.col-fixed-unit`）ベースで、`js/daily.js` の `fixedColClass()` がヘッダ・セル生成時にクラスを付与する。**機種名列の `width` と台番号列の `left` は必ず同値**にすること（`css/daily.css` セクション1の既定 / スマホ≤480 / PC≥769 の3箇所にペアで存在）。ズレると2列が重なる。また sticky セルは背景が透けるため、`--bg-elevated` のフォールバック背景＋行縞（even/odd）背景を固定セルに明示している。
@@ -375,9 +369,6 @@ webapp/
 >
 > 例:「取材ページの開催日や対象機種を変えたい」
 > → 読ませるファイル: `ARCHITECTURE.md` + `events.json`
->
-> 例:「取材掲示板の見た目・機能を変えたい」
-> → 読ませるファイル: `ARCHITECTURE.md` + `js/board.js`（+ `css/promotion.css`）
 >
 > 例:「デザイン・色・フォントを変えたい」
 > → 読ませるファイル: `ARCHITECTURE.md` + `DESIGN.md` + `css/theme.css`（+ `css/style.css`）

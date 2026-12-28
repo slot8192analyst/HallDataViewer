@@ -48,10 +48,17 @@
     
     <h1 id="site-header">📊 ホールデータまとめ</h1>
 
+    <!-- データ読み込み失敗時のエラー欄（app.js が表示する） -->
+    <div id="load-error" class="load-error" role="alert" hidden>
+        <p class="load-error-title">データの読み込みに失敗しました</p>
+        <p>通信状態を確認して、再読み込みしてください。</p>
+        <button type="button" id="load-error-reload" class="load-error-reload">再読み込み</button>
+    </div>
+
     <!-- ============================= -->
     <!-- 固定ハンバーガーボタン（スクロール時表示） -->
     <!-- ============================= -->
-    <button id="floating-menu-btn" class="floating-menu-btn" aria-label="メニューを開く" hidden>
+    <button id="floating-menu-btn" class="floating-menu-btn" aria-label="メニューを開く" aria-controls="half-modal" aria-expanded="false" hidden inert>
         <span class="hamburger-line"></span>
         <span class="hamburger-line"></span>
         <span class="hamburger-line"></span>
@@ -61,7 +68,7 @@
     <!-- ハーフモーダル ナビゲーション  -->
     <!-- ============================= -->
     <div id="half-modal-overlay" class="half-modal-overlay" hidden></div>
-    <div id="half-modal" class="half-modal" hidden aria-modal="true" role="dialog">
+    <div id="half-modal" class="half-modal" hidden aria-modal="true" role="dialog" inert>
         <div class="half-modal-handle"></div>
         <div class="half-modal-header">
             <span id="half-modal-current-page" class="half-modal-current"></span>
@@ -200,7 +207,6 @@
     <script src="js/calendar.js"></script>
     <script src="js/island.js"></script>
     <script src="js/promotion.js"></script>
-    <script src="js/board.js"></script>
     <script src="js/router.js"></script>
     <script src="js/floating-nav.js"></script>
     <script src="js/app.js"></script>

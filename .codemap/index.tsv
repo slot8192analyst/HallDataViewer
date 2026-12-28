@@ -274,27 +274,11 @@ sect	イベントリスナー設定	js/analysis.js	1141
 export	window.trendDisplayData	js/analysis.js	0
 func	setupFilterPanelToggle	js/app.js	5
 func	setupTabEventListeners	js/app.js	29
-func	init	js/app.js	64
-func	populateMachineFilters	js/app.js	132
+func	showLoadError	js/app.js	65
+func	start	js/app.js	73
+func	init	js/app.js	84
+func	populateMachineFilters	js/app.js	151
 sect	メイン初期化・タブ切り替え	js/app.js	1
-func	getAuthor	js/board.js	17
-func	setAuthor	js/board.js	20
-func	render	js/board.js	25
-func	formHtml	js/board.js	39
-func	bindForm	js/board.js	56
-func	loadPosts	js/board.js	76
-func	renderList	js/board.js	90
-func	postNew	js/board.js	124
-func	startEdit	js/board.js	147
-func	saveEdit	js/board.js	176
-func	removePost	js/board.js	192
-func	reloadByBoard	js/board.js	205
-func	fmtTime	js/board.js	211
-func	z	js/board.js	214
-func	escapeHtml	js/board.js	218
-func	escapeAttr	js/board.js	222
-sect	取材掲示板モジュール（board.js）	js/board.js	1
-export	window.Board	js/board.js	0
 func	create	js/bottomsheet.js	17
 func	open	js/bottomsheet.js	52
 func	requestAnimationFrame	js/bottomsheet.js	55
@@ -553,15 +537,16 @@ sect	データ読み込み	js/data.js	200
 func	init	js/floating-nav.js	39
 func	_setupScrollObserver	js/floating-nav.js	59
 func	_showBtn	js/floating-nav.js	79
-func	_setupEvents	js/floating-nav.js	90
-func	_openModal	js/floating-nav.js	127
-func	_closeModal	js/floating-nav.js	137
-func	_updateCurrentPage	js/floating-nav.js	146
-func	setCurrentPage	js/floating-nav.js	164
-func	_setupSwipeClose	js/floating-nav.js	170
-func	_getBaseTransform	js/floating-nav.js	200
-func	open	js/floating-nav.js	208
-func	close	js/floating-nav.js	209
+func	_setupEvents	js/floating-nav.js	92
+func	_trapFocus	js/floating-nav.js	130
+func	_openModal	js/floating-nav.js	139
+func	_closeModal	js/floating-nav.js	153
+func	_updateCurrentPage	js/floating-nav.js	168
+func	setCurrentPage	js/floating-nav.js	186
+func	_setupSwipeClose	js/floating-nav.js	192
+func	_getBaseTransform	js/floating-nav.js	222
+func	open	js/floating-nav.js	230
+func	close	js/floating-nav.js	231
 sect	floating-nav.js	js/floating-nav.js	1
 export	window.FloatingNav	js/floating-nav.js	0
 func	save	js/hstag.js	80
@@ -847,19 +832,19 @@ func	init	js/router.js	84
 func	init	js/router.js	95
 func	onShow	js/router.js	100
 func	onShow	js/router.js	112
-func	onShow	js/router.js	123
-func	onShow	js/router.js	130
-func	onShow	js/router.js	138
-func	onShow	js/router.js	146
-func	onShow	js/router.js	154
-func	parseHash	js/router.js	173
-func	getPageFromHash	js/router.js	183
-func	ensurePartial	js/router.js	190
-func	show	js/router.js	223
-func	navigate	js/router.js	266
-func	refresh	js/router.js	282
-func	start	js/router.js	309
-func	_state	js/router.js	339
+func	onShow	js/router.js	122
+func	onShow	js/router.js	129
+func	onShow	js/router.js	136
+func	onShow	js/router.js	143
+func	onShow	js/router.js	150
+func	parseHash	js/router.js	168
+func	getPageFromHash	js/router.js	178
+func	ensurePartial	js/router.js	185
+func	show	js/router.js	218
+func	navigate	js/router.js	261
+func	refresh	js/router.js	277
+func	start	js/router.js	304
+func	_state	js/router.js	334
 sect	ハッシュルーター（完全版 / パラメータ対応 #page/param）	js/router.js	1
 sect	取材（promotion）	js/router.js	107
 export	window.Router	js/router.js	0
@@ -2508,56 +2493,34 @@ css	.promo-nodetail	css/promotion.css	232
 css	.promo-date-list	css/promotion.css	240
 css	.promo-date-list	css/promotion.css	241
 css	.promo-date-list	css/promotion.css	242
-css	.board	css/promotion.css	254
-css	.board-title	css/promotion.css	255
-css	.board-form	css/promotion.css	257
-css	.board-author	css/promotion.css	267
-css	.board-body	css/promotion.css	268
-css	.board-edit-area	css/promotion.css	268
-css	.board-form-actions	css/promotion.css	269
-css	.board-list	css/promotion.css	271
-css	.board-empty	css/promotion.css	272
-css	.board-post	css/promotion.css	274
-css	.board-post-head	css/promotion.css	281
-css	.board-post-author	css/promotion.css	288
-css	.board-post-date	css/promotion.css	289
-css	.board-edited	css/promotion.css	293
-css	.board-post-body	css/promotion.css	294
-css	.board-post-actions	css/promotion.css	296
-css	.board-edit-area	css/promotion.css	301
-css	.board-edit-area	css/promotion.css	305
-css	.board-author	css/promotion.css	315
-css	.board-edit-area	css/promotion.css	319
-css	.board-edit-area	css/promotion.css	324
-css	.board-author	css/promotion.css	330
-css	.promo-overview-section	css/promotion.css	335
-css	.promo-overview-legend	css/promotion.css	337
-css	.promo-legend-item	css/promotion.css	341
-css	.promo-legend-swatch	css/promotion.css	342
-css	.promo-legend-note	css/promotion.css	345
-css	.promo-overview-table	css/promotion.css	348
-css	.promo-overview-table	css/promotion.css	349
-css	.promo-matrix-machine	css/promotion.css	349
-css	.promo-overview-promohead	css/promotion.css	351
-css	.promo-overview-count	css/promotion.css	353
-css	.promo-overview-countitem	css/promotion.css	354
-css	.promo-cell-on	css/promotion.css	356
-css	.promo-cell-cand	css/promotion.css	357
-css	.promo-overview-day	css/promotion.css	359
-css	.tokutei-section	css/promotion.css	368
-css	.tokutei-title	css/promotion.css	369
-css	.tokutei-next	css/promotion.css	374
-css	.tokutei-summary	css/promotion.css	380
-css	.tokutei-summary	css/promotion.css	381
-css	.promo-sub	css/promotion.css	381
-css	.tokutei-per-unit	css/promotion.css	382
-css	.promo-machine-chip	css/promotion.css	385
-css	.promo-matrix-table	css/promotion.css	391
-css	.promo-matrix-machine	css/promotion.css	391
+css	.promo-overview-section	css/promotion.css	252
+css	.promo-overview-legend	css/promotion.css	254
+css	.promo-legend-item	css/promotion.css	258
+css	.promo-legend-swatch	css/promotion.css	259
+css	.promo-legend-note	css/promotion.css	262
+css	.promo-overview-table	css/promotion.css	265
+css	.promo-overview-table	css/promotion.css	266
+css	.promo-matrix-machine	css/promotion.css	266
+css	.promo-overview-promohead	css/promotion.css	268
+css	.promo-overview-count	css/promotion.css	270
+css	.promo-overview-countitem	css/promotion.css	271
+css	.promo-cell-on	css/promotion.css	273
+css	.promo-cell-cand	css/promotion.css	274
+css	.promo-overview-day	css/promotion.css	276
+css	.tokutei-section	css/promotion.css	285
+css	.tokutei-title	css/promotion.css	286
+css	.tokutei-next	css/promotion.css	291
+css	.tokutei-summary	css/promotion.css	297
+css	.tokutei-summary	css/promotion.css	298
+css	.promo-sub	css/promotion.css	298
+css	.tokutei-per-unit	css/promotion.css	299
+css	.promo-machine-chip	css/promotion.css	302
+css	.promo-matrix-table	css/promotion.css	308
+css	.promo-matrix-machine	css/promotion.css	308
 sect	機種名列は左寄せ・横スクロール時に左固定	css/promotion.css	147
 sect	セルの ●/○ は背景の塗りつぶしで表現（文字は背景と同色で隠す）	css/promotion.css	172
-sect	全体マトリクス（4取材一覧）	css/promotion.css	334
-sect	機種名は省略せず折り返して全部表示する	css/promotion.css	384
+sect	全体マトリクス（4取材一覧）	css/promotion.css	251
+sect	機種名は省略せず折り返して全部表示する	css/promotion.css	301
 css	.plus	css/style.css	106
 css	.minus	css/style.css	111
 css	.zero	css/style.css	115
@@ -2636,64 +2599,68 @@ css	.error	css/style.css	712
 css	.loading-screen	css/style.css	719
 css	.loading-screen	css/style.css	733
 css	.hidden	css/style.css	733
-css	.loading-content	css/style.css	738
-css	.loading-spinner	css/style.css	743
-css	.loading-text	css/style.css	759
-css	.loading-progress	css/style.css	765
-css	.loading-progress-bar	css/style.css	774
-css	.loading-status	css/style.css	782
-css	.background-loading-indicator	css/style.css	788
-css	.background-loading-indicator	css/style.css	804
-css	.hidden	css/style.css	804
-css	.background-loading-indicator	css/style.css	810
-css	.mini-spinner	css/style.css	810
-css	.background-loading-indicator	css/style.css	819
-css	.loading-info	css/style.css	819
-css	.background-loading-indicator	css/style.css	825
-css	.loading-title	css/style.css	825
-css	.background-loading-indicator	css/style.css	830
-css	.loading-detail	css/style.css	830
-css	.no-data-message	css/style.css	836
-css	.summary-cards	css/style.css	1049
-css	.stat-card	css/style.css	1056
-css	.stat-label	css/style.css	1066
-css	.stat-value	css/style.css	1072
-css	.stat-unit	css/style.css	1079
-css	.summary-note	css/style.css	1086
-css	.floating-menu-btn	css/style.css	1113
-css	.floating-menu-btn	css/style.css	1139
-css	.visible	css/style.css	1139
-css	.floating-menu-btn	css/style.css	1144
-css	.floating-menu-btn	css/style.css	1149
-css	.hamburger-line	css/style.css	1153
-css	.floating-menu-btn	css/style.css	1163
-css	.open	css/style.css	1163
-css	.hamburger-line	css/style.css	1163
-css	.floating-menu-btn	css/style.css	1166
-css	.open	css/style.css	1166
-css	.hamburger-line	css/style.css	1166
-css	.floating-menu-btn	css/style.css	1170
-css	.open	css/style.css	1170
-css	.hamburger-line	css/style.css	1170
-css	.half-modal-overlay	css/style.css	1177
-css	.half-modal-overlay	css/style.css	1189
-css	.open	css/style.css	1189
-css	.half-modal	css/style.css	1197
-css	.half-modal	css/style.css	1221
-css	.open	css/style.css	1221
-css	.half-modal-handle	css/style.css	1227
-css	.half-modal-header	css/style.css	1237
-css	.half-modal-current	css/style.css	1245
-css	.half-modal-close-btn	css/style.css	1251
-css	.half-modal-close-btn	css/style.css	1268
-css	.half-modal-nav	css/style.css	1274
-css	.half-modal-nav-item	css/style.css	1283
-css	.half-modal-nav-item	css/style.css	1302
-css	.half-modal-nav-item	css/style.css	1308
-css	.half-modal-nav-item	css/style.css	1312
-css	.current-page	css/style.css	1312
-css	.half-modal-nav-icon	css/style.css	1319
-css	.half-modal-nav-label	css/style.css	1324
+css	.load-error	css/style.css	739
+css	.load-error	css/style.css	750
+css	.load-error-title	css/style.css	751
+css	.load-error-reload	css/style.css	753
+css	.loading-content	css/style.css	765
+css	.loading-spinner	css/style.css	770
+css	.loading-text	css/style.css	786
+css	.loading-progress	css/style.css	792
+css	.loading-progress-bar	css/style.css	801
+css	.loading-status	css/style.css	809
+css	.background-loading-indicator	css/style.css	815
+css	.background-loading-indicator	css/style.css	831
+css	.hidden	css/style.css	831
+css	.background-loading-indicator	css/style.css	837
+css	.mini-spinner	css/style.css	837
+css	.background-loading-indicator	css/style.css	846
+css	.loading-info	css/style.css	846
+css	.background-loading-indicator	css/style.css	852
+css	.loading-title	css/style.css	852
+css	.background-loading-indicator	css/style.css	857
+css	.loading-detail	css/style.css	857
+css	.no-data-message	css/style.css	863
+css	.summary-cards	css/style.css	1076
+css	.stat-card	css/style.css	1083
+css	.stat-label	css/style.css	1093
+css	.stat-value	css/style.css	1099
+css	.stat-unit	css/style.css	1106
+css	.summary-note	css/style.css	1113
+css	.floating-menu-btn	css/style.css	1140
+css	.floating-menu-btn	css/style.css	1167
+css	.visible	css/style.css	1167
+css	.floating-menu-btn	css/style.css	1174
+css	.floating-menu-btn	css/style.css	1179
+css	.hamburger-line	css/style.css	1183
+css	.floating-menu-btn	css/style.css	1193
+css	.open	css/style.css	1193
+css	.hamburger-line	css/style.css	1193
+css	.floating-menu-btn	css/style.css	1196
+css	.open	css/style.css	1196
+css	.hamburger-line	css/style.css	1196
+css	.floating-menu-btn	css/style.css	1200
+css	.open	css/style.css	1200
+css	.hamburger-line	css/style.css	1200
+css	.half-modal-overlay	css/style.css	1207
+css	.half-modal-overlay	css/style.css	1219
+css	.open	css/style.css	1219
+css	.half-modal	css/style.css	1227
+css	.half-modal	css/style.css	1252
+css	.open	css/style.css	1252
+css	.half-modal-handle	css/style.css	1260
+css	.half-modal-header	css/style.css	1270
+css	.half-modal-current	css/style.css	1278
+css	.half-modal-close-btn	css/style.css	1284
+css	.half-modal-close-btn	css/style.css	1301
+css	.half-modal-nav	css/style.css	1307
+css	.half-modal-nav-item	css/style.css	1316
+css	.half-modal-nav-item	css/style.css	1335
+css	.half-modal-nav-item	css/style.css	1341
+css	.half-modal-nav-item	css/style.css	1345
+css	.current-page	css/style.css	1345
+css	.half-modal-nav-icon	css/style.css	1352
+css	.half-modal-nav-label	css/style.css	1357
 sect	━━━ ベースフォントサイズ ━━━	css/style.css	12
 sect	━━━ 角丸（直角 = 0。丸スピナーのみ 50% を個別指定） ━━━	css/style.css	22
 sect	━━━ スペーシング（4pxベース / DESIGN.md § Spacing） ━━━	css/style.css	28
@@ -2724,28 +2691,29 @@ sect	無効化状態（共通）	css/style.css	440
 sect	全フォーム要素に44px最小高さ + タッチ最適化	css/style.css	452
 sect	.input クラス: DESIGN.md § Forms 標準入力欄	css/style.css	484
 sect	padding は フォーム共通ルール（--space-2 --space-3）を継承	css/style.css	523
-sect	バックグラウンド読み込みインジケーター	css/style.css	787
-sect	データなしメッセージ	css/style.css	835
-sect	min-height:44px / padding は共通ルールを維持	css/style.css	915
-sect	── スマホ用ボタンサイズ（DESIGN.md § Touch Button Sizing） ──	css/style.css	918
-sect	高優先度: Primary / Danger → 72px	css/style.css	919
-sect	中優先度: Secondary → 60px	css/style.css	926
-sect	低優先度: Ghost / icon-btn → 44px	css/style.css	931
-sect	後方互換エイリアスにも同じ優先度を適用	css/style.css	938
-sect	btn-reset / modal-btn（非primary） → Secondary相当（中優先度）	css/style.css	947
-sect	btn-small → Ghost相当（低優先度）	css/style.css	953
-sect	ボタングループのギャップ補助クラス	css/style.css	958
-sect	タブレット以下: 3列	css/style.css	1092
-sect	スマホ: 2列	css/style.css	1099
-sect	初期は非表示（hidden 属性でも制御するが、アニメのため opacity も使う）	css/style.css	1134
-sect	ハンバーガー → ✕ アニメーション（モーダルオープン時）	css/style.css	1162
-sect	初期位置: 画面下に隠れている	css/style.css	1209
-sect	最大高さ: 画面の55%	css/style.css	1214
-sect	ドラッグハンドル	css/style.css	1226
-sect	ヘッダー	css/style.css	1236
-sect	ナビゲーショングリッド	css/style.css	1273
-sect	スマホ: 3列	css/style.css	1331
-sect	PC広幅: 7列	css/style.css	1352
+sect	データ読み込み失敗時のエラー欄（[hidden] を活かすため display は指定しない）	css/style.css	738
+sect	バックグラウンド読み込みインジケーター	css/style.css	814
+sect	データなしメッセージ	css/style.css	862
+sect	min-height:44px / padding は共通ルールを維持	css/style.css	942
+sect	── スマホ用ボタンサイズ（DESIGN.md § Touch Button Sizing） ──	css/style.css	945
+sect	高優先度: Primary / Danger → 72px	css/style.css	946
+sect	中優先度: Secondary → 60px	css/style.css	953
+sect	低優先度: Ghost / icon-btn → 44px	css/style.css	958
+sect	後方互換エイリアスにも同じ優先度を適用	css/style.css	965
+sect	btn-reset / modal-btn（非primary） → Secondary相当（中優先度）	css/style.css	974
+sect	btn-small → Ghost相当（低優先度）	css/style.css	980
+sect	ボタングループのギャップ補助クラス	css/style.css	985
+sect	タブレット以下: 3列	css/style.css	1119
+sect	スマホ: 2列	css/style.css	1126
+sect	初期は非表示。visibility はフェード完了後に切り替える	css/style.css	1161
+sect	ハンバーガー → ✕ アニメーション（モーダルオープン時）	css/style.css	1192
+sect	初期位置: 画面下に隠れている	css/style.css	1239
+sect	最大高さ: 画面の55%	css/style.css	1245
+sect	ドラッグハンドル	css/style.css	1259
+sect	ヘッダー	css/style.css	1269
+sect	ナビゲーショングリッド	css/style.css	1306
+sect	スマホ: 3列	css/style.css	1364
+sect	PC広幅: 8列（全項目を1行に並べる）	css/style.css	1385
 css	#tendency	css/tendency.css	2
 css	#tendency	css/tendency.css	4
 css	#tendency	css/tendency.css	5
@@ -2854,24 +2822,26 @@ id	#loading-screen	index.html	38
 id	#loadingProgressBar	index.html	43
 id	#loadingStatus	index.html	45
 id	#site-header	index.html	49
-id	#floating-menu-btn	index.html	54
-id	#half-modal-overlay	index.html	63
-id	#half-modal	index.html	64
-id	#half-modal-current-page	index.html	67
-id	#half-modal-close	index.html	68
-id	#home	index.html	109
-id	#daily	index.html	156
-id	#aim	index.html	161
-id	#analysis	index.html	164
-id	#tendency	index.html	167
-id	#calendar	index.html	170
-id	#island	index.html	173
-id	#promotion	index.html	176
-id	#tokutei	index.html	178
-id	#tenun	index.html	179
-id	#ougi	index.html	180
-id	#zombie	index.html	181
-id	#yokai	index.html	182
+id	#load-error	index.html	52
+id	#load-error-reload	index.html	55
+id	#floating-menu-btn	index.html	61
+id	#half-modal-overlay	index.html	70
+id	#half-modal	index.html	71
+id	#half-modal-current-page	index.html	74
+id	#half-modal-close	index.html	75
+id	#home	index.html	116
+id	#daily	index.html	163
+id	#aim	index.html	168
+id	#analysis	index.html	171
+id	#tendency	index.html	174
+id	#calendar	index.html	177
+id	#island	index.html	180
+id	#promotion	index.html	183
+id	#tokutei	index.html	185
+id	#tenun	index.html	186
+id	#ougi	index.html	187
+id	#zombie	index.html	188
+id	#yokai	index.html	189
 id	#aimCreateView	partials/aim.html	12
 id	#aimDateSelect	partials/aim.html	18
 id	#aimCurrentDateLabel	partials/aim.html	19

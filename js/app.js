@@ -61,6 +61,26 @@ function setupTabEventListeners() {
     });
 }
 
+// 読み込み失敗時：常設のエラー欄（index.html）を出し、再読み込みできるようにする
+function showLoadError() {
+    hideLoadingScreen();
+    const box = document.getElementById('load-error');
+    if (!box) return;
+    box.hidden = false;
+    document.getElementById('load-error-reload').focus();
+}
+
+async function start() {
+    document.getElementById('load-error-reload')
+        .addEventListener('click', () => location.reload());
+    try {
+        await init();
+    } catch (error) {
+        console.error('初期化に失敗しました:', error);
+        showLoadError();
+    }
+}
+
 async function init() {
     console.log('アプリケーション初期化開始...');
 
@@ -72,8 +92,7 @@ async function init() {
     const success = await loadInitialData();
     
     if (!success || CSV_FILES.length === 0) {
-        hideLoadingScreen();
-        document.getElementById('summary').innerHTML = 'データの読み込みに失敗しました';
+        showLoadError();
         return;
     }
 
@@ -127,7 +146,7 @@ async function init() {
     }, 500);
 }
 
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', start);
 
 function populateMachineFilters() {
 }

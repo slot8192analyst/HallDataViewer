@@ -1,6 +1,6 @@
 # CODEMAP — 軽量コード地図（自動生成・手編集禁止）
 
-生成: 2026-12-28 14:26 JST / `python3 tools/gen_codemap.py`
+生成: 2026-12-28 15:18 JST / `python3 tools/gen_codemap.py`
 
 ## 使い方（AIも人間もまずここを読む）
 
@@ -27,14 +27,14 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `js/utils.js` | 2122 | ~23,305 | ⛔全読み禁止 |
 | `js/analysis.js` | 1232 | ~20,870 | ⛔全読み禁止 |
 | `js/island.js` | 1330 | ~18,179 | ⚠️部分のみ |
-| `ARCHITECTURE.md` | 467 | ~15,687 | ⚠️部分のみ |
+| `ARCHITECTURE.md` | 458 | ~15,034 | ⚠️部分のみ |
 | `js/promotion.js` | 997 | ~14,546 | ⚠️部分のみ |
 | `js/tendency.js` | 804 | ~13,937 | ⚠️部分のみ |
 | `css/components.css` | 1693 | ~13,080 | ⚠️部分のみ |
 | `js/calendar.js` | 973 | ~12,118 | ⚠️部分のみ |
 | `js/machinebadge.js` | 723 | ~11,442 | ⚠️部分のみ |
 | `events.json` | 1170 | ~11,380 | ⚠️部分のみ |
-| `css/style.css` | 1370 | ~10,898 | ⚠️部分のみ |
+| `css/style.css` | 1403 | ~11,254 | ⚠️部分のみ |
 | `js/hstag.js` | 849 | ~10,729 | ⚠️部分のみ |
 | `css/daily.css` | 1220 | ~10,021 | ⚠️部分のみ |
 | `css/aim.css` | 798 | ~8,622 | ⚠️部分のみ |
@@ -44,36 +44,35 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `js/data.js` | 564 | ~6,466 | ✅ |
 | `js/memo.js` | 428 | ~5,708 | ✅ |
 | `DESIGN.md` | 334 | ~4,860 | ✅ |
+| `CODEMAP.md` | 235 | ~4,831 | ✅ |
 | `css/island.css` | 686 | ~4,685 | ✅ |
-| `CODEMAP.md` | 227 | ~4,655 | ✅ |
 | `js/daily-state.js` | 355 | ~4,366 | ✅ |
-| `js/router.js` | 344 | ~4,286 | ✅ |
-| `css/promotion.css` | 397 | ~3,657 | ✅ |
-| `index.html` | 208 | ~3,564 | ✅ |
+| `js/router.js` | 339 | ~4,144 | ✅ |
+| `index.html` | 214 | ~3,716 | ✅ |
 | `css/machinebadge.css` | 422 | ~3,491 | ✅ |
-| `js/board.js` | 229 | ~3,420 | ✅ |
 | `partials/daily.html` | 220 | ~3,178 | ✅ |
+| `css/promotion.css` | 314 | ~2,910 | ✅ |
 | `partials/analysis.html` | 194 | ~2,892 | ✅ |
+| `js/floating-nav.js` | 236 | ~2,838 | ✅ |
 | `partials/aim.html` | 118 | ~2,681 | ✅ |
 | `css/memo.css` | 205 | ~2,485 | ✅ |
 | `partials/tendency.html` | 128 | ~2,485 | ✅ |
-| `js/floating-nav.js` | 214 | ~2,467 | ✅ |
 | `css/tendency.css` | 88 | ~2,395 | ✅ |
 | `js/chart.js` | 190 | ~2,358 | ✅ |
+| `js/app.js` | 152 | ~1,690 | ✅ |
 | `css/theme.css` | 132 | ~1,624 | ✅ |
-| `js/app.js` | 133 | ~1,520 | ✅ |
 | `js/bottomsheet.js` | 97 | ~1,179 | ✅ |
 | `partials/island.html` | 64 | ~923 | ✅ |
 | `partials/calendar.html` | 50 | ~808 | ✅ |
-| `partials/promotion/promotion.html` | 34 | ~688 | ✅ |
+| `partials/promotion/promotion.html` | 33 | ~662 | ✅ |
 | `css/daily-views.css` | 101 | ~659 | ✅ |
 | `js/config.js` | 43 | ~425 | ✅ |
 | `files.json` | 28 | ~207 | ✅ |
-| `partials/promotion/zombie.html` | 3 | ~61 | ✅ |
-| `partials/promotion/yokai.html` | 3 | ~60 | ✅ |
-| `partials/promotion/tenun.html` | 3 | ~59 | ✅ |
-| `partials/promotion/ougi.html` | 3 | ~59 | ✅ |
+| `partials/promotion/yokai.html` | 2 | ~29 | ✅ |
+| `partials/promotion/zombie.html` | 2 | ~29 | ✅ |
 | `partials/promotion/tokutei.html` | 2 | ~28 | ✅ |
+| `partials/promotion/ougi.html` | 2 | ~28 | ✅ |
+| `partials/promotion/tenun.html` | 2 | ~28 | ✅ |
 
 **⛔ `data/*.json`（27ファイル） = 40.6MB / 概算 14,182,747 トークン**
 
@@ -90,11 +89,8 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 **`js/analysis.js`** 1232行/~20,870tok ⛔ 関数77個 — 公開 `window.trendDisplayData`
 　L1 データトレンドタブ（パフォーマンス最適化版） / L25 パフォーマンス: キャッシュ管理 / L51 データ列の設定 / L149 位置フィルター / L175 日付イベント情報 / L203 日付フィルター関連 / L295 フィルターパネル / L385 日付選択モーダル / L427 機種フィルター / L443 列表示・グラフ設定 / L481 メインデータ読み込み（3段階キャッシュ） / L588 Stage 1: 生データ収集 / L646 Stage 2: 集計 / L752 フィルター・ソート …他10件
 
-**`js/app.js`** 133行/~1,520tok 関数4個
+**`js/app.js`** 152行/~1,690tok 関数6個
 　L1 メイン初期化・タブ切り替え
-
-**`js/board.js`** 229行/~3,420tok 関数16個 — 公開 `window.Board`
-　L1 取材掲示板モジュール（board.js）
 
 **`js/bottomsheet.js`** 97行/~1,179tok 関数9個
 　L1 ボトムシート（ハーフモーダル）共通モジュール
@@ -120,7 +116,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 **`js/data.js`** 564行/~6,466tok 関数31個
 　L1 データ読み込み・管理 / L36 仮想翌日（稼働中メモ用） / L143 ローディング制御 / L200 データ読み込み
 
-**`js/floating-nav.js`** 214行/~2,467tok 関数12個 — 公開 `window.FloatingNav`
+**`js/floating-nav.js`** 236行/~2,838tok 関数13個 — 公開 `window.FloatingNav`
 　L1 floating-nav.js
 
 **`js/hstag.js`** 849行/~10,729tok ⚠️ 関数41個
@@ -138,7 +134,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 **`js/promotion.js`** 997行/~14,546tok ⚠️ 関数44個 — 公開 `window.Promotion`
 　L1 取材ページ共通モジュール（promotion.js） / L57 events 取得（ストア優先 → 無ければ自前 fetch してキャッシュ） / L96 日付・キャッシュ・データ抽出 / L149 集計ヘルパー / L182 その日の全台ランキング集計 / L253 描画エントリ（events を取得してから描く） / L275 開催日一覧（カード ＋ 対象機種マトリクス） / L365 対象機種マトリクス（縦:機種 × 横:開催日） / L449 全体マトリクス（4取材を1枚に統合） / L620 詳細ページ（テーブル＋サマリーバー） / L647 その日の全台ランキング描画 / L776 特定日ページ（tokutei） / L980 ユーティリティ
 
-**`js/router.js`** 344行/~4,286tok 関数24個 — 公開 `window.Router`
+**`js/router.js`** 339行/~4,144tok 関数24個 — 公開 `window.Router`
 　L1 ハッシュルーター（完全版 / パラメータ対応 #page/param） / L107 取材（promotion）
 
 **`js/tendency.js`** 804行/~13,937tok ⚠️ 関数57個
@@ -160,8 +156,8 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 - `css/island.css` 686行/~4,685tok （セレクタ103個）
 - `css/machinebadge.css` 422行/~3,491tok （セレクタ63個）
 - `css/memo.css` 205行/~2,485tok （セレクタ66個）
-- `css/promotion.css` 397行/~3,657tok （セレクタ95個）
-- `css/style.css` 1370行/~10,898tok （セレクタ136個）
+- `css/promotion.css` 314行/~2,910tok （セレクタ73個）
+- `css/style.css` 1403行/~11,254tok （セレクタ140個）
 - `css/tendency.css` 88行/~2,395tok （セレクタ91個）
 - `css/theme.css` 132行/~1,624tok （セレクタ0個）
 
@@ -169,19 +165,19 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 
 ## 4. partials/ 一覧（id の位置は `tools/find.sh '#myId'`）
 
-- `index.html` 208行/~3,564tok （id 22個）
+- `index.html` 214行/~3,716tok （id 24個）
 - `partials/aim.html` 118行/~2,681tok （id 30個）
 - `partials/analysis.html` 194行/~2,892tok （id 41個）
 - `partials/calendar.html` 50行/~808tok （id 8個）
 - `partials/daily.html` 220行/~3,178tok （id 63個）
 - `partials/island.html` 64行/~923tok （id 17個）
 - `partials/tendency.html` 128行/~2,485tok （id 50個）
-- `partials/promotion/ougi.html` 3行/~59tok （id 0個）
-- `partials/promotion/promotion.html` 34行/~688tok （id 0個）
-- `partials/promotion/tenun.html` 3行/~59tok （id 0個）
+- `partials/promotion/ougi.html` 2行/~28tok （id 0個）
+- `partials/promotion/promotion.html` 33行/~662tok （id 0個）
+- `partials/promotion/tenun.html` 2行/~28tok （id 0個）
 - `partials/promotion/tokutei.html` 2行/~28tok （id 0個）
-- `partials/promotion/yokai.html` 3行/~60tok （id 0個）
-- `partials/promotion/zombie.html` 3行/~61tok （id 0個）
+- `partials/promotion/yokai.html` 2行/~29tok （id 0個）
+- `partials/promotion/zombie.html` 2行/~29tok （id 0個）
 
 ---
 

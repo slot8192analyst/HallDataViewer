@@ -105,16 +105,15 @@ var Router = (function() {
         },
 
         // ===== 取材（promotion） =====
-        // 取材ハブ（各取材へのリンク + 全体マトリクス + ハブ掲示板）
+        // 取材ハブ（各取材へのリンク + 全体マトリクス）
         promotion: {
             tabId: 'promotion',
             init: null,
             onShow: function() {
                 if (typeof Promotion !== 'undefined') Promotion.renderOverview();
-                if (typeof Board !== 'undefined') Board.render('hub');
             }
         },
-        // 各取材ページ（開催日一覧 / 日付詳細を Promotion が描画 + 取材掲示板）
+        // 各取材ページ（開催日一覧 / 日付詳細を Promotion が描画）
         //   param が無ければ開催日一覧、あれば該当日の詳細
         // 特定日（ビッキーゼウス降臨 / ビッキーデビル降臨 など recurringEvents の日付ルール）
         tokutei: {
@@ -129,7 +128,6 @@ var Router = (function() {
             init: null,
             onShow: function(param) {
                 if (typeof Promotion !== 'undefined') Promotion.render('tenun', param);
-                if (typeof Board !== 'undefined') Board.render('tenun');
             }
         },
         ougi: {
@@ -137,7 +135,6 @@ var Router = (function() {
             init: null,
             onShow: function(param) {
                 if (typeof Promotion !== 'undefined') Promotion.render('ougi', param);
-                if (typeof Board !== 'undefined') Board.render('ougi');
             }
         },
         zombie: {
@@ -145,7 +142,6 @@ var Router = (function() {
             init: null,
             onShow: function(param) {
                 if (typeof Promotion !== 'undefined') Promotion.render('zombie', param);
-                if (typeof Board !== 'undefined') Board.render('zombie');
             }
         },
         yokai: {
@@ -153,7 +149,6 @@ var Router = (function() {
             init: null,
             onShow: function(param) {
                 if (typeof Promotion !== 'undefined') Promotion.render('yokai', param);
-                if (typeof Board !== 'undefined') Board.render('yokai');
             }
         }
     };
@@ -277,7 +272,7 @@ var Router = (function() {
 
     // ----------------
     // 表示中ページの再描画（データが追加で読み込まれたとき用）
-    //   show() と違い、スクロール位置と掲示板の入力内容はそのまま
+    //   show() と違い、スクロール位置はそのまま
     // ----------------
     function refresh() {
         var p = parseHash();

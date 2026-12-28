@@ -145,7 +145,7 @@ grep -rn --include="*.js" --exclude-dir=data --exclude-dir=.git \
 - **完全な静的サイト**。ビルド不要、バニラJS（ES5寄り）+ HTML + CSS。
 - `index.html` がガワ、各ページ実体は `partials/*.html` を fetch して挿入。
 - データは `data/YYYY_MM.json` を fetch。読み込む月は `files.json` で管理。
-- 状態は `localStorage` + URLハッシュ。狙い台シートと掲示板のみ Cloudflare Workers + D1。
+- 状態は `localStorage` + URLハッシュ。狙い台シートのみ Cloudflare Workers + D1。
 - 外部CDN: Chart.js, html2canvas, Google Fonts (Inter)。
 - デザインは `DESIGN.md`（DevFocus Dark）準拠。色は `css/theme.css` に集約。
 - 詳細な仕様背景は `ARCHITECTURE.md`（**必要な章だけ** `sed -n` で読む）。
@@ -167,7 +167,6 @@ js/calendar.js     カレンダー
 js/island.js       島図
 js/machinebadge.js 機種内バッジ
 js/memo.js         着席メモ
-js/board.js        取材掲示板
 js/promotion.js    取材ページ
 ```
 
