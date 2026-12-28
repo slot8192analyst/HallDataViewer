@@ -181,22 +181,14 @@
         <label>凹み期間
             <select id="dvDentDays"></select>
         </label>
-        <label>集計期間
-            <select id="dvDentPeriod">
-                <option value="1">表示日のみ</option>
-                <option value="7">直近7日</option>
-                <option value="30">直近30日</option>
-                <option value="90">直近90日</option>
-                <option value="0">全期間</option>
-            </select>
-        </label>
         <label>機種の最低台数
             <select id="dvDentMinUnits"></select>
         </label>
     </div>
     <p class="dv-note" id="dvDentNote"></p>
 
-    <h4 class="block-title">順位ごとの成績</h4>
+    <h4 class="block-title" id="dvDentDayTitle">順位ごとの当日結果</h4>
+    <p class="dv-note" id="dvDentDayNote"></p>
     <div class="table-wrapper"><table class="dv-table" id="dvDentSummary"></table></div>
 
     <div class="dv-list-head">
@@ -211,4 +203,18 @@
         </label>
     </div>
     <div class="table-wrapper dv-list-wrapper"><table class="dv-table" id="dvDentList"></table></div>
+
+    <div class="dv-list-head">
+        <h4 class="block-title">期間の傾向</h4>
+        <label>集計期間
+            <select id="dvDentPeriod">
+                <option value="7">直近7日</option>
+                <option value="30">直近30日</option>
+                <option value="90">直近90日</option>
+                <option value="0">全期間</option>
+            </select>
+        </label>
+    </div>
+    <p class="dv-note" id="dvDentTrendNote"></p>
+    <div class="table-wrapper"><table class="dv-table" id="dvDentTrend"></table></div>
 </div>

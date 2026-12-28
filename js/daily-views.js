@@ -12,11 +12,13 @@ var DailyViews = (function() {
     var settings = {
         view: 'units',          // 'units' | 'machine' | 'dent'
         days: null,             // 凹み期間（null は機種内バッジの集計期間に合わせる）
-        period: 30,             // 集計期間（データのある日数。0 = 全期間）
+        period: 30,             // 「期間の傾向」の集計期間（データのある日数。0 = 全期間）
         minUnits: 5,            // 凹み順位の対象にする機種の最低台数
         maxRank: 5              // 該当台一覧に出す順位（0 = すべて）
     };
     try { Object.assign(settings, JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}); } catch (e) {}
+
+    if (settings.period === 1) settings.period = 30;   // 廃止した「表示日のみ」が保存されている場合
 
     var current = { file: null, machines: [] };
     var sortState = {};         // { tableId: { key, dir } }
@@ -132,8 +134,27 @@ var DailyViews = (function() {
         return result;
     }
 
+    // 順位を付けた台の一覧 → 順位ごとの成績と全体
+    function summarize(ranked) {
+        var ranks = [];
+        for (var r = 0; r <= MAX_RANK_ROW; r++) ranks.push(newStat());
+        var total = newStat();
+        ranked.forEach(function(item) {
+            var sa = toNum(item.row['差枚']), g = toNum(item.row['G数']);
+            addStat(ranks[Math.min(item.rank, MAX_RANK_ROW + 1) - 1], sa, g, item.cum);
+            addStat(total, sa, g, item.cum);
+        });
+        return {
+            rows: ranks.map(function(stat, i) {
+                var label = i < MAX_RANK_ROW ? '💀' + (i + 1) + '位' : (MAX_RANK_ROW + 1) + '位以下';
+                return Object.assign({ order: i, name: label }, statValues(stat));
+            }),
+            total: Object.assign({ name: '対象台の全体' }, statValues(total))
+        };
+    }
+
     /**
-     * 期間の順位別成績と、表示日の該当台を返す。
+     * 表示日の当日結果・該当台と、期間の傾向を返す。
      * opts: { file, days, period, minUnits, machines }
      */
     function computeDentStats(opts) {
@@ -150,48 +171,31 @@ var DailyViews = (function() {
             return diffMaps[file];
         }
 
-        var ranks = [];
-        for (var r = 0; r <= MAX_RANK_ROW; r++) ranks.push(newStat());
-        var total = newStat();
-        var usedDays = [];
-        var list = [];
-        var listAvailable = false;
         var virtual = isVirtualFile(opts.file);
 
         // 表示日の該当台（仮想日は台の並びだけ最新日から借り、結果は空）
         var listRows = virtual ? buildVirtualRows() : (dataCache[opts.file] || []);
         var dayList = rankOneDay(allFiles, start, listRows, opts, getDiffMap);
-        if (dayList) {
-            listAvailable = true;
-            list = dayList;
-        }
 
-        // 期間の成績（結果のある日だけ。表示日が仮想日で「表示日のみ」なら対象なし）
+        // 期間の傾向（結果のある日だけ。仮想日は除く）
         var first = virtual ? start + 1 : start;
         var days = opts.period || allFiles.length;
-        if (virtual && opts.period === 1) days = 0;
+        var usedDays = [];
+        var periodItems = [];
         for (var i = first; i < allFiles.length && i < first + days; i++) {
             var ranked = i === start ? dayList
                 : rankOneDay(allFiles, i, dataCache[allFiles[i]] || [], opts, getDiffMap);
             if (!ranked) continue;
             usedDays.push(allFiles[i]);
-            ranked.forEach(function(item) {
-                var sa = toNum(item.row['差枚']), g = toNum(item.row['G数']);
-                addStat(ranks[Math.min(item.rank, MAX_RANK_ROW + 1) - 1], sa, g, item.cum);
-                addStat(total, sa, g, item.cum);
-            });
+            periodItems = periodItems.concat(ranked);
         }
 
-        var summary = ranks.map(function(stat, i) {
-            var label = i < MAX_RANK_ROW ? '💀' + (i + 1) + '位' : (MAX_RANK_ROW + 1) + '位以下';
-            return Object.assign({ order: i, name: label }, statValues(stat));
-        });
         return {
-            summary: summary,
-            total: Object.assign({ name: '対象台の全体' }, statValues(total)),
+            day: summarize(virtual ? [] : (dayList || [])),
+            trend: summarize(periodItems),
             usedDays: usedDays,
-            list: list,
-            listAvailable: listAvailable,
+            list: dayList || [],
+            listAvailable: !!dayList,
             virtual: virtual
         };
     }
@@ -297,10 +301,10 @@ var DailyViews = (function() {
         var res = computeDentStats(opts);
         document.getElementById('dvDentDays').value = String(days);
 
-        var notes = ['各日の前日までの' + days + '日間の累積差枚が低い順に、機種内で順位を付けて、その日の結果を集計します。'];
-        notes.push(res.usedDays.length
-            ? '対象: ' + dayLabel(res.usedDays[res.usedDays.length - 1]) + ' 〜 ' + dayLabel(res.usedDays[0]) + '（' + res.usedDays.length + '日分）'
-            : '成績を集計できる日がありません。');
+        var dateText = res.virtual
+            ? formatVirtualDateLabel(virtualFileToDateKey(current.file)) : dayLabel(current.file);
+
+        var notes = ['前日までの' + days + '日間の累積差枚が低い順に、機種内で順位を付けています。'];
         if (MachineBadge.isExEvent() || MachineBadge.isExTail05()) {
             notes.push('凹み期間はバッジ設定の除外日（'
                 + [MachineBadge.isExEvent() ? 'イベント日' : '', MachineBadge.isExTail05() ? '末尾0・5の日' : ''].filter(Boolean).join('・')
@@ -311,10 +315,23 @@ var DailyViews = (function() {
         }
         setText('dvDentNote', notes.join(' '));
 
-        renderTable('dvDentSummary',
-            [{ key: 'name', label: '順位' }, { key: 'count', label: '延べ台数', type: 'int' },
-             { key: 'avgCum', label: '平均累積', type: 'diff' }].concat(STAT_COLS),
-            res.summary, res.total, null);
+        function summaryCols(prefix) {
+            return [{ key: 'name', label: '順位' }, { key: 'count', label: prefix === '当日' ? '台数' : '延べ台数', type: 'int' },
+                    { key: 'avgCum', label: '凹み期間の平均累積', type: 'diff' }].concat(STAT_COLS.map(function(c) {
+                return { key: c.key, label: prefix + c.label, type: c.type };
+            }));
+        }
+
+        setText('dvDentDayTitle', dateText + ' の順位ごとの当日結果');
+        setText('dvDentDayNote', res.virtual ? 'この日はまだ結果がありません。'
+            : (res.listAvailable ? '' : '凹み期間ぶんの過去データがありません。'));
+        renderTable('dvDentSummary', summaryCols('当日'), res.day.rows, res.day.total, null);
+
+        setText('dvDentTrendNote', res.usedDays.length
+            ? '各日の当日結果を順位ごとに合計しています。対象: ' + dayLabel(res.usedDays[res.usedDays.length - 1])
+                + ' 〜 ' + dayLabel(res.usedDays[0]) + '（' + res.usedDays.length + '日分）'
+            : '集計できる日がありません。');
+        renderTable('dvDentTrend', summaryCols(''), res.trend.rows, res.trend.total, null);
 
         var maxRank = settings.maxRank;
         var list = res.list.filter(function(item) {
@@ -329,8 +346,7 @@ var DailyViews = (function() {
         });
         list.sort(function(a, b) { return a.rank - b.rank || a.cum - b.cum; });
 
-        setText('dvDentListTitle', (res.virtual ? formatVirtualDateLabel(virtualFileToDateKey(current.file)) : dayLabel(current.file))
-            + ' の該当台' + (res.listAvailable ? '（' + list.length + '台）' : '（過去データ不足）'));
+        setText('dvDentListTitle', dateText + ' の該当台' + (res.listAvailable ? '（' + list.length + '台）' : '（過去データ不足）'));
         renderTable('dvDentList',
             [{ key: 'rank', label: '順位', type: 'int' }, { key: 'name', label: '機種名' },
              { key: 'num', label: '台番号', type: 'int' }, { key: 'cum', label: '累積差枚', type: 'diff' },

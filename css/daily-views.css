@@ -81,7 +81,8 @@
 
 /* 横スクロールしても行の見出し（順位・機種名）が残るように1列目を固定 */
 #dvMachineTable td:first-child,
-#dvDentSummary td:first-child {
+#dvDentSummary td:first-child,
+#dvDentTrend td:first-child {
     position: sticky;
     left: 0;
     z-index: 1;
@@ -89,7 +90,12 @@
 }
 
 #dvMachineTable th:first-child,
-#dvDentSummary th:first-child {
+#dvDentSummary th:first-child,
+#dvDentTrend th:first-child {
     left: 0;
     z-index: calc(var(--z-sticky-header) + 1);
+}
+
+.dv-note:empty {
+    display: none;
 }

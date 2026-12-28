@@ -1,6 +1,6 @@
 # CODEMAP — 軽量コード地図（自動生成・手編集禁止）
 
-生成: 2026-12-28 10:13 JST / `python3 tools/gen_codemap.py`
+生成: 2026-12-28 10:29 JST / `python3 tools/gen_codemap.py`
 
 ## 使い方（AIも人間もまずここを読む）
 
@@ -40,18 +40,18 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `css/analysis.css` | 960 | ~8,251 | ⚠️部分のみ |
 | `css/calendar.css` | 1027 | ~6,884 | ✅ |
 | `js/data.js` | 564 | ~6,466 | ✅ |
-| `js/daily-views.js` | 414 | ~5,968 | ✅ |
+| `js/daily-views.js` | 430 | ~6,263 | ✅ |
 | `js/memo.js` | 428 | ~5,708 | ✅ |
 | `DESIGN.md` | 334 | ~4,860 | ✅ |
 | `css/island.css` | 686 | ~4,685 | ✅ |
-| `CODEMAP.md` | 221 | ~4,524 | ✅ |
+| `CODEMAP.md` | 227 | ~4,663 | ✅ |
 | `js/daily-state.js` | 355 | ~4,366 | ✅ |
 | `js/router.js` | 332 | ~4,104 | ✅ |
 | `css/promotion.css` | 397 | ~3,657 | ✅ |
 | `css/machinebadge.css` | 422 | ~3,491 | ✅ |
 | `js/board.js` | 229 | ~3,420 | ✅ |
 | `index.html` | 194 | ~3,288 | ✅ |
-| `partials/daily.html` | 214 | ~3,096 | ✅ |
+| `partials/daily.html` | 220 | ~3,178 | ✅ |
 | `partials/analysis.html` | 194 | ~2,892 | ✅ |
 | `partials/aim.html` | 118 | ~2,681 | ✅ |
 | `css/memo.css` | 205 | ~2,485 | ✅ |
@@ -63,7 +63,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `partials/island.html` | 64 | ~923 | ✅ |
 | `partials/calendar.html` | 50 | ~808 | ✅ |
 | `partials/promotion/promotion.html` | 34 | ~688 | ✅ |
-| `css/daily-views.css` | 95 | ~626 | ✅ |
+| `css/daily-views.css` | 101 | ~659 | ✅ |
 | `js/config.js` | 43 | ~425 | ✅ |
 | `files.json` | 28 | ~207 | ✅ |
 | `partials/promotion/zombie.html` | 3 | ~61 | ✅ |
@@ -108,8 +108,8 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 **`js/daily-state.js`** 355行/~4,366tok 関数19個
 　L1 日別タブ 状態管理モジュール
 
-**`js/daily-views.js`** 414行/~5,968tok 関数22個
-　L1 日別タブの切り替え表示（機種別 / 凹み順位別） / L29 集計の共通部品 / L60 機種別 / L90 凹み順位 / L199 表の描画 / L342 表示の切り替え
+**`js/daily-views.js`** 430行/~6,263tok 関数24個
+　L1 日別タブの切り替え表示（機種別 / 凹み順位別） / L31 集計の共通部品 / L62 機種別 / L92 凹み順位 / L203 表の描画 / L358 表示の切り替え
 
 **`js/daily.js`** 2380行/~32,011tok ⛔ 関数85個
 　L1 日別データタブ / L19 数値フィルター（グループAND/OR方式） / L348 プレビュー更新 / L436 日別タブ状態管理 / L450 機械割計算 / L482 汎用モーダル開閉 / L496 機種フィルター / L540 列選択 / L618 機種内バッジ設定（モーダル内） / L795 表示列（統合グループ対応） / L909 日付ナビゲーション / L994 タグカウント表示 / L1011 テーブル スケルトン / スピナー / L1047 メインフィルター＆描画 …他7件
@@ -149,7 +149,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 - `css/analysis.css` 960行/~8,251tok （セレクタ178個）
 - `css/calendar.css` 1027行/~6,884tok （セレクタ178個）
 - `css/components.css` 1693行/~13,080tok （セレクタ235個）
-- `css/daily-views.css` 95行/~626tok （セレクタ18個）
+- `css/daily-views.css` 101行/~659tok （セレクタ19個）
 - `css/daily.css` 1220行/~10,021tok （セレクタ188個）
 - `css/island.css` 686行/~4,685tok （セレクタ103個）
 - `css/machinebadge.css` 422行/~3,491tok （セレクタ63個）
@@ -166,7 +166,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 - `partials/aim.html` 118行/~2,681tok （id 30個）
 - `partials/analysis.html` 194行/~2,892tok （id 41個）
 - `partials/calendar.html` 50行/~808tok （id 8個）
-- `partials/daily.html` 214行/~3,096tok （id 59個）
+- `partials/daily.html` 220行/~3,178tok （id 63個）
 - `partials/island.html` 64行/~923tok （id 17個）
 - `partials/promotion/ougi.html` 3行/~59tok （id 0個）
 - `partials/promotion/promotion.html` 34行/~688tok （id 0個）
