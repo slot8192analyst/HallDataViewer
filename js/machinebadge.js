@@ -141,29 +141,6 @@ var MachineBadge = (function() {
         return false;
     }
 
-    // ========== 集計窓の選択 ==========
-
-    // allSorted（新しい順）の startIdx から過去へ、除外設定と fillMode に従って集計日を選ぶ
-    function selectWindowFiles(allSorted, startIdx, days, isExcl) {
-        isExcl = isExcl || function(file) { return isExcludedDate(fileToDateKey(file)); };
-        var windowFiles = [];
-        var excludedFiles = [];
-
-        if (fillMode === 'trim') {
-            // 直近 days カレンダー日を取り、その中から除外日を抜く
-            allSorted.slice(startIdx, startIdx + days).forEach(function(file) {
-                (isExcl(file) ? excludedFiles : windowFiles).push(file);
-            });
-        } else {
-            // fill: 除外日はスキップしつつ、有効日が days たまるまで遡る
-            for (var i = startIdx; i < allSorted.length && windowFiles.length < days; i++) {
-                var f = allSorted[i];
-                (isExcl(f) ? excludedFiles : windowFiles).push(f);
-            }
-        }
-        return { windowFiles: windowFiles, excludedFiles: excludedFiles };
-    }
-
     // ========== 累積計算 ==========
 
     /**
@@ -205,11 +182,32 @@ var MachineBadge = (function() {
         var days = (opts.badgeDays > 0) ? opts.badgeDays : badgeDays;
         var usePrev = opts.forceBase ? (opts.forceBase === 'prev') : (opts.forcePrev || (badgeBase === 'prev'));
         var startIdx = usePrev ? baseIdx + 1 : baseIdx;
-        var isExcl = opts.noExclude ? function() { return false; } : null;
+        var isExcl = opts.noExclude ? function() { return false; } : isExcludedDate;
 
-        var picked = selectWindowFiles(allSorted, startIdx, days, isExcl);
-        var windowFiles = picked.windowFiles;
-        var excludedFiles = picked.excludedFiles;
+        var windowFiles = [];
+        var excludedFiles = [];
+
+        if (fillMode === 'trim') {
+            // 直近 badgeDays カレンダー日を取り、その中から除外日を抜く
+            var slice = allSorted.slice(startIdx, startIdx + days);
+            slice.forEach(function(file) {
+                if (isExcl(fileToDateKey(file))) {
+                    excludedFiles.push(file);
+                } else {
+                    windowFiles.push(file);
+                }
+            });
+        } else {
+            // fill: 除外日はスキップしつつ、有効日が badgeDays たまるまで遡る
+            for (var i = startIdx; i < allSorted.length && windowFiles.length < days; i++) {
+                var f = allSorted[i];
+                if (isExcl(fileToDateKey(f))) {
+                    excludedFiles.push(f);
+                    continue;
+                }
+                windowFiles.push(f);
+            }
+        }
 
         var cumulative = {}; // key: '機種名_台番号' → 累積値
         var missingFiles = [];
@@ -698,7 +696,7 @@ var MachineBadge = (function() {
     // ========== 公開API ==========
     return {
         loadSettings:           loadSettings,
-        selectWindowFiles:      selectWindowFiles,
+        isExcludedDate:         isExcludedDate,
         saveSettings:           saveSettings,
         assignBadges:           assignBadges,
         assignBadgesForTrend:   assignBadgesForTrend,

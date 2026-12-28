@@ -97,19 +97,41 @@ var DailyViews = (function() {
         return !!rows && rows.length > 0 && rows.every(function(row) { return toNum(row['G数']) === 0; });
     }
 
+    function dateKeyOf(file) {
+        return isVirtualFile(file) ? virtualFileToDateKey(file) : getDateKeyFromFilename(file);
+    }
+
+    // カレンダー上の通し番号（日数の引き算用）
+    function dayNumber(file) {
+        var p = dateKeyOf(file).split('_');
+        return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000;
+    }
+
+    /**
+     * 凹み期間に使うファイル。対象日の前日から days 日前までのカレンダー範囲に固定し、
+     * 範囲内にデータの無い日・店休日・除外日があっても、その分を遡って補わない。
+     * 範囲がデータの開始日より前にはみ出す場合は null。
+     */
+    function dentWindow(allFiles, idx, days, firstDay) {
+        var from = dayNumber(allFiles[idx]) - days;
+        if (from < firstDay) return null;
+        var files = [];
+        for (var i = idx + 1; i < allFiles.length && dayNumber(allFiles[i]) >= from; i++) {
+            if (!MachineBadge.isExcludedDate(dateKeyOf(allFiles[i]))) files.push(allFiles[i]);
+        }
+        return files;
+    }
+
     /**
      * 1日分の凹み順位を付ける（常に前日基準）。
-     * allFiles: 新しい順の表示用ファイル一覧 / idx: 対象日の位置
-     * 戻り値: null（凹み期間ぶんの過去データが無い） または
-     *         [{ machine, num, rank, cum, row }]
-     * 凹み期間の全日に同じ機種・台番号のデータがある台だけを順位の対象にする。
+     * allFiles: 新しい順の表示用ファイル一覧（店休日を除く） / idx: 対象日の位置
+     * 戻り値: null（凹み期間に集計できるデータが無い） または
+     *         [{ machine, num, rank, cum, dataDays, row }]
+     * 設置日数が足りない台も、期間内にある分の累積で順位に含める（1日も無い台は除く）。
      */
     function rankOneDay(allFiles, idx, rows, opts, getDiffMap) {
-        var windowFiles = MachineBadge.selectWindowFiles(allFiles, idx + 1, opts.days).windowFiles;
-        var enough = MachineBadge.getFillMode() === 'trim'
-            ? idx + opts.days < allFiles.length && windowFiles.length > 0
-            : windowFiles.length === opts.days;
-        if (!enough) return null;
+        var windowFiles = dentWindow(allFiles, idx, opts.days, opts.firstDay);
+        if (!windowFiles || !windowFiles.length) return null;
 
         var maps = windowFiles.map(getDiffMap);
         var groups = {};
@@ -117,12 +139,14 @@ var DailyViews = (function() {
             var name = row['機種名'] || '';
             if (opts.machines.length && opts.machines.indexOf(name) === -1) return;
             var key = name + '_' + row['台番号'];
-            var cum = 0;
-            for (var i = 0; i < maps.length; i++) {
-                if (maps[i][key] === undefined) return;
-                cum += maps[i][key];
-            }
-            (groups[name] = groups[name] || []).push({ machine: name, num: row['台番号'], cum: cum, row: row });
+            var cum = 0, dataDays = 0;
+            maps.forEach(function(map) {
+                if (map[key] === undefined) return;
+                cum += map[key];
+                dataDays++;
+            });
+            if (!dataDays) return;
+            (groups[name] = groups[name] || []).push({ machine: name, num: row['台番号'], cum: cum, dataDays: dataDays, row: row });
         });
 
         var result = [];
@@ -165,7 +189,9 @@ var DailyViews = (function() {
      */
     function computeDentStats(opts) {
         // 店休日は凹み期間にも集計期間にも数えない（表示中の日だけは位置の基準として残す）
-        var allFiles = getDisplayFiles().filter(function(file) {
+        var everyFile = getDisplayFiles();
+        opts.firstDay = dayNumber(everyFile[everyFile.length - 1]);
+        var allFiles = everyFile.filter(function(file) {
             return file === opts.file || !isClosedDay(file);
         });
         var start = allFiles.indexOf(opts.file);
@@ -190,10 +216,12 @@ var DailyViews = (function() {
 
         // 期間の傾向（結果のある日だけ。仮想日と店休日は除く）
         var first = noResult ? start + 1 : start;
-        var days = opts.period || allFiles.length;
+        // 集計期間もカレンダー上の範囲で固定する
+        var lastDay = dayNumber(opts.file) - (noResult ? 1 : 0);
+        var fromDay = opts.period ? lastDay - opts.period + 1 : opts.firstDay;
         var usedDays = [];
         var periodItems = [];
-        for (var i = first; i < allFiles.length && i < first + days; i++) {
+        for (var i = first; i < allFiles.length && dayNumber(allFiles[i]) >= fromDay; i++) {
             var ranked = i === start ? dayList
                 : rankOneDay(allFiles, i, dataCache[allFiles[i]] || [], opts, getDiffMap);
             if (!ranked) continue;
@@ -206,6 +234,7 @@ var DailyViews = (function() {
             trend: summarize(periodItems),
             usedDays: usedDays,
             list: dayList || [],
+            windowFiles: dentWindow(allFiles, start, opts.days, opts.firstDay) || [],
             listAvailable: !!dayList,
             virtual: virtual,
             closed: closed,
@@ -317,7 +346,8 @@ var DailyViews = (function() {
         var dateText = res.virtual
             ? formatVirtualDateLabel(virtualFileToDateKey(current.file)) : dayLabel(current.file);
 
-        var notes = ['前日までの営業日' + days + '日分の累積差枚が低い順に、機種内で順位を付けています（店休日は数えません）。'];
+        var notes = ['前日までの' + days + '日間（うち集計できるのは' + res.windowFiles.length
+            + '日）の累積差枚が低い順に、機種内で順位を付けています。データの無い日や店休日があっても遡りません。'];
         if (MachineBadge.isExEvent() || MachineBadge.isExTail05()) {
             notes.push('凹み期間はバッジ設定の除外日（'
                 + [MachineBadge.isExEvent() ? 'イベント日' : '', MachineBadge.isExTail05() ? '末尾0・5の日' : ''].filter(Boolean).join('・')
@@ -338,7 +368,7 @@ var DailyViews = (function() {
         setText('dvDentDayTitle', dateText + ' の順位ごとの当日結果');
         setText('dvDentDayNote', res.closed ? 'この日は店休日（全台G数0）です。'
             : res.virtual ? 'この日はまだ結果がありません。'
-            : (res.listAvailable ? '' : '凹み期間ぶんの過去データがありません。'));
+            : (res.listAvailable ? '' : '凹み期間に集計できるデータがありません。'));
         renderTable('dvDentSummary', summaryCols('当日'), res.day.rows, res.day.total, null);
 
         setText('dvDentTrendNote', res.usedDays.length
@@ -354,16 +384,17 @@ var DailyViews = (function() {
             var sa = res.noResult ? null : toNum(item.row['差枚']);
             var g = res.noResult ? null : toNum(item.row['G数']);
             return {
-                rank: item.rank, name: item.machine, num: toNum(item.num), cum: item.cum,
+                rank: item.rank, name: item.machine, num: toNum(item.num), cum: item.cum, dataDays: item.dataDays,
                 sa: sa, games: g, rate: res.noResult ? null : calculateMechanicalRate(g, sa)
             };
         });
         list.sort(function(a, b) { return a.rank - b.rank || a.cum - b.cum; });
 
-        setText('dvDentListTitle', dateText + ' の該当台' + (res.listAvailable ? '（' + list.length + '台）' : '（過去データ不足）'));
+        setText('dvDentListTitle', dateText + ' の該当台' + (res.listAvailable ? '（' + list.length + '台）' : '（集計できるデータなし）'));
         renderTable('dvDentList',
             [{ key: 'rank', label: '順位', type: 'int' }, { key: 'name', label: '機種名' },
              { key: 'num', label: '台番号', type: 'int' }, { key: 'cum', label: '累積差枚', type: 'diff' },
+             { key: 'dataDays', label: '累積日数', type: 'int' },
              { key: 'sa', label: '当日差枚', type: 'diff' }, { key: 'games', label: 'G数', type: 'int' },
              { key: 'rate', label: '機械割', type: 'rate' }],
             list, null, null);
