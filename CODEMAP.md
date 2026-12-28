@@ -1,6 +1,6 @@
 # CODEMAP — 軽量コード地図（自動生成・手編集禁止）
 
-生成: 2026-12-28 09:51 JST / `python3 tools/gen_codemap.py`
+生成: 2026-12-28 10:13 JST / `python3 tools/gen_codemap.py`
 
 ## 使い方（AIも人間もまずここを読む）
 
@@ -23,7 +23,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | ファイル | 行 | tok | 判定 |
 |---|--:|--:|:--:|
 | `js/aim.js` | 2455 | ~37,691 | ⛔全読み禁止 |
-| `js/daily.js` | 2377 | ~31,954 | ⛔全読み禁止 |
+| `js/daily.js` | 2380 | ~32,011 | ⛔全読み禁止 |
 | `js/utils.js` | 2122 | ~23,305 | ⛔全読み禁止 |
 | `js/analysis.js` | 1232 | ~20,870 | ⛔全読み禁止 |
 | `js/island.js` | 1330 | ~18,179 | ⚠️部分のみ |
@@ -31,7 +31,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `js/promotion.js` | 997 | ~14,546 | ⚠️部分のみ |
 | `css/components.css` | 1693 | ~13,080 | ⚠️部分のみ |
 | `js/calendar.js` | 973 | ~12,118 | ⚠️部分のみ |
-| `js/machinebadge.js` | 722 | ~11,426 | ⚠️部分のみ |
+| `js/machinebadge.js` | 725 | ~11,547 | ⚠️部分のみ |
 | `events.json` | 1170 | ~11,380 | ⚠️部分のみ |
 | `css/style.css` | 1370 | ~10,898 | ⚠️部分のみ |
 | `js/hstag.js` | 849 | ~10,729 | ⚠️部分のみ |
@@ -40,21 +40,22 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `css/analysis.css` | 960 | ~8,251 | ⚠️部分のみ |
 | `css/calendar.css` | 1027 | ~6,884 | ✅ |
 | `js/data.js` | 564 | ~6,466 | ✅ |
+| `js/daily-views.js` | 414 | ~5,968 | ✅ |
 | `js/memo.js` | 428 | ~5,708 | ✅ |
 | `DESIGN.md` | 334 | ~4,860 | ✅ |
 | `css/island.css` | 686 | ~4,685 | ✅ |
-| `CODEMAP.md` | 225 | ~4,673 | ✅ |
+| `CODEMAP.md` | 221 | ~4,524 | ✅ |
 | `js/daily-state.js` | 355 | ~4,366 | ✅ |
 | `js/router.js` | 332 | ~4,104 | ✅ |
 | `css/promotion.css` | 397 | ~3,657 | ✅ |
 | `css/machinebadge.css` | 422 | ~3,491 | ✅ |
 | `js/board.js` | 229 | ~3,420 | ✅ |
-| `index.html` | 192 | ~3,254 | ✅ |
+| `index.html` | 194 | ~3,288 | ✅ |
+| `partials/daily.html` | 214 | ~3,096 | ✅ |
 | `partials/analysis.html` | 194 | ~2,892 | ✅ |
 | `partials/aim.html` | 118 | ~2,681 | ✅ |
 | `css/memo.css` | 205 | ~2,485 | ✅ |
 | `js/floating-nav.js` | 213 | ~2,455 | ✅ |
-| `partials/daily.html` | 161 | ~2,406 | ✅ |
 | `js/chart.js` | 190 | ~2,358 | ✅ |
 | `css/theme.css` | 132 | ~1,624 | ✅ |
 | `js/app.js` | 133 | ~1,520 | ✅ |
@@ -62,6 +63,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `partials/island.html` | 64 | ~923 | ✅ |
 | `partials/calendar.html` | 50 | ~808 | ✅ |
 | `partials/promotion/promotion.html` | 34 | ~688 | ✅ |
+| `css/daily-views.css` | 95 | ~626 | ✅ |
 | `js/config.js` | 43 | ~425 | ✅ |
 | `files.json` | 28 | ~207 | ✅ |
 | `partials/promotion/zombie.html` | 3 | ~61 | ✅ |
@@ -106,7 +108,10 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 **`js/daily-state.js`** 355行/~4,366tok 関数19個
 　L1 日別タブ 状態管理モジュール
 
-**`js/daily.js`** 2377行/~31,954tok ⛔ 関数85個
+**`js/daily-views.js`** 414行/~5,968tok 関数22個
+　L1 日別タブの切り替え表示（機種別 / 凹み順位別） / L29 集計の共通部品 / L60 機種別 / L90 凹み順位 / L199 表の描画 / L342 表示の切り替え
+
+**`js/daily.js`** 2380行/~32,011tok ⛔ 関数85個
 　L1 日別データタブ / L19 数値フィルター（グループAND/OR方式） / L348 プレビュー更新 / L436 日別タブ状態管理 / L450 機械割計算 / L482 汎用モーダル開閉 / L496 機種フィルター / L540 列選択 / L618 機種内バッジ設定（モーダル内） / L795 表示列（統合グループ対応） / L909 日付ナビゲーション / L994 タグカウント表示 / L1011 テーブル スケルトン / スピナー / L1047 メインフィルター＆描画 …他7件
 
 **`js/data.js`** 564行/~6,466tok 関数31個
@@ -121,8 +126,8 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 **`js/island.js`** 1330行/~18,179tok ⚠️ 関数64個
 　L1 島図タブ / L59 表示対象ファイル（日別タブと同じく、メモ用の仮想最新日を先頭に含む） / L148 初期化 / L204 データ取得 / L241 凹みバッジ（🐙タコだし / 💀死に台） / L304 狙いモード（狙い目シート） / L529 日付選択カレンダー（ボトムシート） / L660 機種名の省略 / L672 描画 / L850 インジケーター判定（🐙タコだし / 💀死に台） / L994 差枚モード用カラー計算 / L1031 台詳細モーダル / L1173 イベントリスナー / L1315 公開API
 
-**`js/machinebadge.js`** 722行/~11,426tok ⚠️ 関数31個
-　L1 機種内バッジシステム / L21 設定 / L49 ストレージ / L93 日付・除外判定ヘルパ / L144 累積計算 / L241 コアランク計算 / L280 日別タブ用: 累積でバッジ付与 / L379 トレンドタブ用: aggregated結果に対してバッジ付与 / L413 HTML描画 / L457 設定UI / L673 ゲッター / L692 初期化 / L696 公開API
+**`js/machinebadge.js`** 725行/~11,547tok ⚠️ 関数32個
+　L1 機種内バッジシステム / L21 設定 / L49 ストレージ / L93 日付・除外判定ヘルパ / L144 集計窓の選択 / L167 累積計算 / L243 コアランク計算 / L282 日別タブ用: 累積でバッジ付与 / L381 トレンドタブ用: aggregated結果に対してバッジ付与 / L415 HTML描画 / L459 設定UI / L675 ゲッター / L694 初期化 / L698 公開API
 
 **`js/memo.js`** 428行/~5,708tok 関数27個
 　L1 着席メモ（SeatMemo） / L31 ストレージ（ローカル） / L47 メモ操作（ローカル） / L80 バッジ生成（日別タブ・メモ列で共用） / L116 クラウド（D1 / Workers・任意） / L177 入力フォーム（日別モーダル・ヒートマップ共用） / L272 入力モーダル（日別タブ用・動的生成） / L363 日付ラベル / L384 初期化 / L405 ヘルパ
@@ -144,6 +149,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 - `css/analysis.css` 960行/~8,251tok （セレクタ178個）
 - `css/calendar.css` 1027行/~6,884tok （セレクタ178個）
 - `css/components.css` 1693行/~13,080tok （セレクタ235個）
+- `css/daily-views.css` 95行/~626tok （セレクタ18個）
 - `css/daily.css` 1220行/~10,021tok （セレクタ188個）
 - `css/island.css` 686行/~4,685tok （セレクタ103個）
 - `css/machinebadge.css` 422行/~3,491tok （セレクタ63個）
@@ -156,11 +162,11 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 
 ## 4. partials/ 一覧（id の位置は `tools/find.sh '#myId'`）
 
-- `index.html` 192行/~3,254tok （id 21個）
+- `index.html` 194行/~3,288tok （id 21個）
 - `partials/aim.html` 118行/~2,681tok （id 30個）
 - `partials/analysis.html` 194行/~2,892tok （id 41個）
 - `partials/calendar.html` 50行/~808tok （id 8個）
-- `partials/daily.html` 161行/~2,406tok （id 48個）
+- `partials/daily.html` 214行/~3,096tok （id 59個）
 - `partials/island.html` 64行/~923tok （id 17個）
 - `partials/promotion/ougi.html` 3行/~59tok （id 0個）
 - `partials/promotion/promotion.html` 34行/~688tok （id 0個）

@@ -1,0 +1,414 @@
+// ===================
+// 日別タブの切り替え表示（機種別 / 凹み順位別）
+//   日付と機種フィルターは台データと共通。filterAndRender の最後に update() が呼ばれる。
+// ===================
+
+var DailyViews = (function() {
+    'use strict';
+
+    var STORAGE_KEY = 'dailyViewSettings';
+    var MAX_RANK_ROW = 5;       // 成績表で個別の行にする順位（以降は「6位以下」にまとめる）
+
+    var settings = {
+        view: 'units',          // 'units' | 'machine' | 'dent'
+        days: null,             // 凹み期間（null は機種内バッジの集計期間に合わせる）
+        period: 30,             // 集計期間（データのある日数。0 = 全期間）
+        minUnits: 5,            // 凹み順位の対象にする機種の最低台数
+        maxRank: 5              // 該当台一覧に出す順位（0 = すべて）
+    };
+    try { Object.assign(settings, JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}); } catch (e) {}
+
+    var current = { file: null, machines: [] };
+    var sortState = {};         // { tableId: { key, dir } }
+    var renderTimer = null;
+
+    function save() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e) {}
+    }
+
+    // ========== 集計の共通部品 ==========
+
+    function toNum(v) {
+        return parseInt(String(v).replace(/,/g, ''), 10) || 0;
+    }
+
+    function newStat() {
+        return { count: 0, totalSa: 0, totalG: 0, win: 0, totalCum: 0 };
+    }
+
+    function addStat(stat, sa, games, cum) {
+        stat.count++;
+        stat.totalSa += sa;
+        stat.totalG += games;
+        stat.totalCum += cum || 0;
+        if (sa > 0) stat.win++;
+    }
+
+    function statValues(s) {
+        var n = s.count;
+        return {
+            count: n,
+            avgSa: n ? Math.round(s.totalSa / n) : null,
+            totalSa: n ? s.totalSa : null,
+            winRate: n ? s.win / n * 100 : null,
+            avgG: n ? Math.round(s.totalG / n) : null,
+            rate: n ? calculateMechanicalRate(s.totalG, s.totalSa) : null,
+            avgCum: n ? Math.round(s.totalCum / n) : null
+        };
+    }
+
+    // ========== 機種別 ==========
+
+    function computeMachineStats(rows, machines) {
+        var groups = {};
+        var total = newStat();
+        rows.forEach(function(row) {
+            var name = row['機種名'] || '';
+            if (machines.length && machines.indexOf(name) === -1) return;
+            (groups[name] = groups[name] || []).push(row);
+        });
+
+        var result = [];
+        var variety = newStat();
+        Object.keys(groups).forEach(function(name) {
+            // 1台だけの機種はまとめる（機種フィルターで選んでいるときは個別に出す）
+            var single = groups[name].length === 1 && !machines.length;
+            var stat = single ? variety : newStat();
+            groups[name].forEach(function(row) {
+                var sa = toNum(row['差枚']), g = toNum(row['G数']);
+                addStat(stat, sa, g);
+                addStat(total, sa, g);
+            });
+            if (!single) result.push(Object.assign({ name: name }, statValues(stat)));
+        });
+        if (variety.count) {
+            result.push(Object.assign({ name: 'バラエティ（1台機種）' }, statValues(variety)));
+        }
+        return { rows: result, total: Object.assign({ name: '全体' }, statValues(total)) };
+    }
+
+    // ========== 凹み順位 ==========
+
+    /**
+     * 1日分の凹み順位を付ける（常に前日基準）。
+     * allFiles: 新しい順の表示用ファイル一覧 / idx: 対象日の位置
+     * 戻り値: null（凹み期間ぶんの過去データが無い） または
+     *         [{ machine, num, rank, cum, row }]
+     * 凹み期間の全日に同じ機種・台番号のデータがある台だけを順位の対象にする。
+     */
+    function rankOneDay(allFiles, idx, rows, opts, getDiffMap) {
+        var windowFiles = MachineBadge.selectWindowFiles(allFiles, idx + 1, opts.days).windowFiles;
+        var enough = MachineBadge.getFillMode() === 'trim'
+            ? idx + opts.days < allFiles.length && windowFiles.length > 0
+            : windowFiles.length === opts.days;
+        if (!enough) return null;
+
+        var maps = windowFiles.map(getDiffMap);
+        var groups = {};
+        rows.forEach(function(row) {
+            var name = row['機種名'] || '';
+            if (opts.machines.length && opts.machines.indexOf(name) === -1) return;
+            var key = name + '_' + row['台番号'];
+            var cum = 0;
+            for (var i = 0; i < maps.length; i++) {
+                if (maps[i][key] === undefined) return;
+                cum += maps[i][key];
+            }
+            (groups[name] = groups[name] || []).push({ machine: name, num: row['台番号'], cum: cum, row: row });
+        });
+
+        var result = [];
+        Object.keys(groups).forEach(function(name) {
+            var items = groups[name];
+            if (items.length < opts.minUnits) return;
+            items.sort(function(a, b) { return a.cum - b.cum; });
+            // 全台が同じ累積なら順位を付けない（バッジと同じ扱い）
+            if (items[0].cum === items[items.length - 1].cum) return;
+            items.forEach(function(item, i) {
+                item.rank = (i > 0 && item.cum === items[i - 1].cum) ? items[i - 1].rank : i + 1;
+                result.push(item);
+            });
+        });
+        return result;
+    }
+
+    /**
+     * 期間の順位別成績と、表示日の該当台を返す。
+     * opts: { file, days, period, minUnits, machines }
+     */
+    function computeDentStats(opts) {
+        var allFiles = getDisplayFiles();
+        var start = allFiles.indexOf(opts.file);
+        var diffMaps = {};
+        function getDiffMap(file) {
+            if (!diffMaps[file]) {
+                var map = diffMaps[file] = {};
+                (dataCache[file] || []).forEach(function(row) {
+                    map[(row['機種名'] || '') + '_' + row['台番号']] = toNum(row['差枚']);
+                });
+            }
+            return diffMaps[file];
+        }
+
+        var ranks = [];
+        for (var r = 0; r <= MAX_RANK_ROW; r++) ranks.push(newStat());
+        var total = newStat();
+        var usedDays = [];
+        var list = [];
+        var listAvailable = false;
+        var virtual = isVirtualFile(opts.file);
+
+        // 表示日の該当台（仮想日は台の並びだけ最新日から借り、結果は空）
+        var listRows = virtual ? buildVirtualRows() : (dataCache[opts.file] || []);
+        var dayList = rankOneDay(allFiles, start, listRows, opts, getDiffMap);
+        if (dayList) {
+            listAvailable = true;
+            list = dayList;
+        }
+
+        // 期間の成績（結果のある日だけ。表示日が仮想日で「表示日のみ」なら対象なし）
+        var first = virtual ? start + 1 : start;
+        var days = opts.period || allFiles.length;
+        if (virtual && opts.period === 1) days = 0;
+        for (var i = first; i < allFiles.length && i < first + days; i++) {
+            var ranked = i === start ? dayList
+                : rankOneDay(allFiles, i, dataCache[allFiles[i]] || [], opts, getDiffMap);
+            if (!ranked) continue;
+            usedDays.push(allFiles[i]);
+            ranked.forEach(function(item) {
+                var sa = toNum(item.row['差枚']), g = toNum(item.row['G数']);
+                addStat(ranks[Math.min(item.rank, MAX_RANK_ROW + 1) - 1], sa, g, item.cum);
+                addStat(total, sa, g, item.cum);
+            });
+        }
+
+        var summary = ranks.map(function(stat, i) {
+            var label = i < MAX_RANK_ROW ? '💀' + (i + 1) + '位' : (MAX_RANK_ROW + 1) + '位以下';
+            return Object.assign({ order: i, name: label }, statValues(stat));
+        });
+        return {
+            summary: summary,
+            total: Object.assign({ name: '対象台の全体' }, statValues(total)),
+            usedDays: usedDays,
+            list: list,
+            listAvailable: listAvailable,
+            virtual: virtual
+        };
+    }
+
+    // ========== 表の描画 ==========
+
+    function esc(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function cell(value, type) {
+        if (value === null || value === undefined) return '<td>-</td>';
+        if (type === 'diff') {
+            var cls = value > 0 ? 'plus' : value < 0 ? 'minus' : '';
+            return '<td class="' + cls + '">' + (value >= 0 ? '+' : '') + value.toLocaleString() + '</td>';
+        }
+        if (type === 'rate') return '<td class="' + getMechanicalRateClass(value) + '">' + formatMechanicalRate(value) + '</td>';
+        if (type === 'pct') return '<td>' + value.toFixed(1) + '%</td>';
+        if (type === 'int') return '<td>' + value.toLocaleString() + '</td>';
+        return '<td class="dv-name">' + esc(value) + '</td>';
+    }
+
+    /**
+     * cols: [{ key, label, type }] / pinned: 先頭に固定する合計行
+     * 見出しタップで並び替え
+     */
+    function renderTable(id, cols, rows, pinned, defaultSort) {
+        var table = document.getElementById(id);
+        if (!table) return;
+        var sort = sortState[id] || defaultSort;
+        var sorted = rows.slice();
+        if (sort) {
+            sorted.sort(function(a, b) {
+                var x = a[sort.key], y = b[sort.key];
+                if (x === y) return 0;
+                if (x === null || x === undefined) return 1;
+                if (y === null || y === undefined) return -1;
+                var diff = (typeof x === 'number' && typeof y === 'number')
+                    ? x - y : String(x).localeCompare(String(y), 'ja', { numeric: true });
+                return diff * sort.dir;
+            });
+        }
+
+        function tr(row, cls) {
+            return '<tr' + (cls ? ' class="' + cls + '"' : '') + '>'
+                + cols.map(function(c) { return cell(row[c.key], c.type); }).join('') + '</tr>';
+        }
+
+        table.innerHTML = '<thead><tr>' + cols.map(function(c) {
+            var mark = sort && sort.key === c.key ? (sort.dir > 0 ? ' ▲' : ' ▼') : '';
+            return '<th data-key="' + c.key + '">' + c.label + mark + '</th>';
+        }).join('') + '</tr></thead><tbody>'
+            + (pinned ? tr(pinned, 'dv-total') : '')
+            + (sorted.length ? sorted.map(function(r) { return tr(r); }).join('')
+                : '<tr><td class="dv-empty" colspan="' + cols.length + '">該当なし</td></tr>')
+            + '</tbody>';
+
+        table.querySelectorAll('th').forEach(function(th) {
+            th.addEventListener('click', function() {
+                var key = th.dataset.key;
+                var dir = sort && sort.key === key ? -sort.dir : (key === cols[0].key ? 1 : -1);
+                sortState[id] = { key: key, dir: dir };
+                renderTable(id, cols, rows, pinned, defaultSort);
+            });
+        });
+    }
+
+    var STAT_COLS = [
+        { key: 'avgSa', label: '平均差枚', type: 'diff' },
+        { key: 'totalSa', label: '総差枚', type: 'diff' },
+        { key: 'winRate', label: '勝率', type: 'pct' },
+        { key: 'avgG', label: '平均G数', type: 'int' },
+        { key: 'rate', label: '機械割', type: 'rate' }
+    ];
+
+    function setText(id, text) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = text;
+    }
+
+    function renderMachineView() {
+        var virtual = isVirtualFile(current.file);
+        var rows = virtual ? [] : (dataCache[current.file] || []);
+        var stats = computeMachineStats(rows, current.machines);
+        setText('dvMachineNote', virtual
+            ? 'この日はまだデータがありません。'
+            : '表示日の集計です。見出しをタップすると並び替えます。');
+        renderTable('dvMachineTable',
+            [{ key: 'name', label: '機種名' }, { key: 'count', label: '台数', type: 'int' }].concat(STAT_COLS),
+            stats.rows, stats.total.count ? stats.total : null, { key: 'avgSa', dir: -1 });
+    }
+
+    function dayLabel(file) {
+        return formatDate(file);
+    }
+
+    function renderDentView() {
+        var days = settings.days || MachineBadge.getBadgeDays();
+        var opts = {
+            file: current.file, days: days, period: settings.period,
+            minUnits: settings.minUnits, machines: current.machines
+        };
+        var res = computeDentStats(opts);
+        document.getElementById('dvDentDays').value = String(days);
+
+        var notes = ['各日の前日までの' + days + '日間の累積差枚が低い順に、機種内で順位を付けて、その日の結果を集計します。'];
+        notes.push(res.usedDays.length
+            ? '対象: ' + dayLabel(res.usedDays[res.usedDays.length - 1]) + ' 〜 ' + dayLabel(res.usedDays[0]) + '（' + res.usedDays.length + '日分）'
+            : '成績を集計できる日がありません。');
+        if (MachineBadge.isExEvent() || MachineBadge.isExTail05()) {
+            notes.push('凹み期間はバッジ設定の除外日（'
+                + [MachineBadge.isExEvent() ? 'イベント日' : '', MachineBadge.isExTail05() ? '末尾0・5の日' : ''].filter(Boolean).join('・')
+                + '）を除いて数えます。');
+        }
+        if (HallData.store.loadingState && !HallData.store.loadingState.fullLoadComplete) {
+            notes.push('⏳ 過去データを読み込み中です。完了すると再集計します。');
+        }
+        setText('dvDentNote', notes.join(' '));
+
+        renderTable('dvDentSummary',
+            [{ key: 'name', label: '順位' }, { key: 'count', label: '延べ台数', type: 'int' },
+             { key: 'avgCum', label: '平均累積', type: 'diff' }].concat(STAT_COLS),
+            res.summary, res.total, null);
+
+        var maxRank = settings.maxRank;
+        var list = res.list.filter(function(item) {
+            return !maxRank || item.rank <= maxRank;
+        }).map(function(item) {
+            var sa = res.virtual ? null : toNum(item.row['差枚']);
+            var g = res.virtual ? null : toNum(item.row['G数']);
+            return {
+                rank: item.rank, name: item.machine, num: toNum(item.num), cum: item.cum,
+                sa: sa, games: g, rate: res.virtual ? null : calculateMechanicalRate(g, sa)
+            };
+        });
+        list.sort(function(a, b) { return a.rank - b.rank || a.cum - b.cum; });
+
+        setText('dvDentListTitle', (res.virtual ? formatVirtualDateLabel(virtualFileToDateKey(current.file)) : dayLabel(current.file))
+            + ' の該当台' + (res.listAvailable ? '（' + list.length + '台）' : '（過去データ不足）'));
+        renderTable('dvDentList',
+            [{ key: 'rank', label: '順位', type: 'int' }, { key: 'name', label: '機種名' },
+             { key: 'num', label: '台番号', type: 'int' }, { key: 'cum', label: '累積差枚', type: 'diff' },
+             { key: 'sa', label: '当日差枚', type: 'diff' }, { key: 'games', label: 'G数', type: 'int' },
+             { key: 'rate', label: '機械割', type: 'rate' }],
+            list, null, null);
+    }
+
+    // ========== 表示の切り替え ==========
+
+    function render() {
+        clearTimeout(renderTimer);
+        if (!current.file || settings.view === 'units') return;
+        if (settings.view === 'machine') {
+            renderMachineView();
+            return;
+        }
+        // 全期間は時間がかかるので、先に画面を更新してから集計する
+        setText('dvDentNote', '集計中...');
+        renderTimer = setTimeout(renderDentView, 30);
+    }
+
+    function applyView() {
+        document.querySelectorAll('#dailyViewTabs button').forEach(function(btn) {
+            var active = btn.dataset.view === settings.view;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-view-panel]').forEach(function(panel) {
+            panel.hidden = panel.dataset.viewPanel !== settings.view;
+        });
+    }
+
+    function fillOptions(select, from, to, suffix) {
+        for (var n = from; n <= to; n++) select.add(new Option(n + suffix, n));
+    }
+
+    // partial の挿入後に一度だけイベントを張る
+    function setup() {
+        var tabs = document.getElementById('dailyViewTabs');
+        if (!tabs || tabs.dataset.ready) return;
+        tabs.dataset.ready = '1';
+
+        tabs.addEventListener('click', function(e) {
+            var btn = e.target.closest('button[data-view]');
+            if (!btn) return;
+            settings.view = btn.dataset.view;
+            save();
+            applyView();
+            render();
+        });
+
+        fillOptions(document.getElementById('dvDentDays'), 1, 15, '日');
+        fillOptions(document.getElementById('dvDentMinUnits'), 2, 10, '台以上');
+
+        [['dvDentPeriod', 'period'], ['dvDentMinUnits', 'minUnits'],
+         ['dvDentMaxRank', 'maxRank'], ['dvDentDays', 'days']].forEach(function(pair) {
+            var el = document.getElementById(pair[0]);
+            if (pair[1] !== 'days') el.value = String(settings[pair[1]]);
+            el.addEventListener('change', function() {
+                settings[pair[1]] = parseInt(el.value, 10);
+                save();
+                render();
+            });
+        });
+
+        applyView();
+    }
+
+    function update(file, machines) {
+        current = { file: file, machines: machines || [] };
+        setup();
+        render();
+    }
+
+    return {
+        update: update,
+        computeDentStats: computeDentStats,
+        computeMachineStats: computeMachineStats
+    };
+})();

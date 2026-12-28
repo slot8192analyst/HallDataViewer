@@ -1232,6 +1232,9 @@ async function filterAndRender() {
     updateBadgePreview();
 
     renderActiveFilterChips();
+
+    // 機種別・凹み順位別の切り替えタブ（js/daily-views.js）
+    if (typeof DailyViews !== 'undefined') DailyViews.update(currentFile, selectedMachines);
 }
 
 // ===================

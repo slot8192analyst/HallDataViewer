@@ -159,6 +159,7 @@ js/router.js       ページ遷移（URLハッシュ）
 js/data.js         月別JSONのロード
 js/utils.js        共通ユーティリティ（HallData.utils.*）★巨大
 js/daily.js        日別データページ ★巨大
+js/daily-views.js  日別タブの「機種別」「凹み順位別」
 js/analysis.js     解析ページ ★巨大
 js/aim.js          狙い台シート ★巨大
 js/calendar.js     カレンダー

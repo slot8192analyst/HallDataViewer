@@ -1,0 +1,95 @@
+/* 日別タブの切り替え表示（機種別 / 凹み順位別） */
+
+.daily-view-tabs {
+    display: flex;
+    margin: var(--space-3) 0;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.daily-view-tabs button {
+    flex: 1;
+    min-height: 44px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--text-secondary);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.daily-view-tabs button.active {
+    color: var(--primary-color);
+    border-bottom-color: var(--primary-color);
+}
+
+.dv-controls,
+.dv-list-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-3) 0;
+}
+
+.dv-list-head {
+    justify-content: space-between;
+}
+
+.dv-controls label,
+.dv-list-head label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+}
+
+.dv-note {
+    margin: var(--space-2) 0;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+}
+
+.dv-table th {
+    cursor: pointer;
+    text-align: center;
+}
+
+.dv-table td.dv-name {
+    max-width: 180px;
+    min-width: 110px;
+    text-align: left;
+    white-space: normal;
+}
+
+.dv-table tr.dv-total td {
+    background: var(--bg-surface);
+    font-weight: 700;
+}
+
+.dv-table td.dv-empty {
+    text-align: center;
+    color: var(--text-muted);
+}
+
+.dv-list-wrapper {
+    max-height: 70vh;
+    overflow: auto;
+}
+
+/* 横スクロールしても行の見出し（順位・機種名）が残るように1列目を固定 */
+#dvMachineTable td:first-child,
+#dvDentSummary td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--bg-elevated);
+}
+
+#dvMachineTable th:first-child,
+#dvDentSummary th:first-child {
+    left: 0;
+    z-index: calc(var(--z-sticky-header) + 1);
+}

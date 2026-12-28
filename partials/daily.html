@@ -14,6 +14,14 @@
     <div id="dailyMachineFilterContainer"></div>
 </div>
 
+<!-- 表示の切り替え（日付と機種フィルターは3タブ共通） -->
+<div class="daily-view-tabs" id="dailyViewTabs" role="tablist">
+    <button type="button" role="tab" data-view="units">台データ</button>
+    <button type="button" role="tab" data-view="machine">機種別</button>
+    <button type="button" role="tab" data-view="dent">凹み順位別</button>
+</div>
+
+<div data-view-panel="units">
 <!-- アクティブフィルター チップバー -->
 <div class="active-filter-bar" id="activeFilterBar"></div>
 
@@ -158,4 +166,49 @@
             </table>
         </div>
     </div>
+</div>
+</div>
+
+<!-- 機種別 -->
+<div data-view-panel="machine" hidden>
+    <p class="dv-note" id="dvMachineNote"></p>
+    <div class="table-wrapper"><table class="dv-table" id="dvMachineTable"></table></div>
+</div>
+
+<!-- 凹み順位別（常に前日基準） -->
+<div data-view-panel="dent" hidden>
+    <div class="dv-controls">
+        <label>凹み期間
+            <select id="dvDentDays"></select>
+        </label>
+        <label>集計期間
+            <select id="dvDentPeriod">
+                <option value="1">表示日のみ</option>
+                <option value="7">直近7日</option>
+                <option value="30">直近30日</option>
+                <option value="90">直近90日</option>
+                <option value="0">全期間</option>
+            </select>
+        </label>
+        <label>機種の最低台数
+            <select id="dvDentMinUnits"></select>
+        </label>
+    </div>
+    <p class="dv-note" id="dvDentNote"></p>
+
+    <h4 class="block-title">順位ごとの成績</h4>
+    <div class="table-wrapper"><table class="dv-table" id="dvDentSummary"></table></div>
+
+    <div class="dv-list-head">
+        <h4 class="block-title" id="dvDentListTitle">該当台</h4>
+        <label>表示する順位
+            <select id="dvDentMaxRank">
+                <option value="1">1位のみ</option>
+                <option value="3">3位まで</option>
+                <option value="5">5位まで</option>
+                <option value="0">すべて</option>
+            </select>
+        </label>
+    </div>
+    <div class="table-wrapper dv-list-wrapper"><table class="dv-table" id="dvDentList"></table></div>
 </div>
