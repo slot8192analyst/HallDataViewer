@@ -264,6 +264,34 @@ var Router = (function() {
     }
 
     // ----------------
+    // 表示中ページの再描画（データが追加で読み込まれたとき用）
+    //   show() と違い、スクロール位置と掲示板の入力内容はそのまま
+    // ----------------
+    function refresh() {
+        var p = parseHash();
+        if (!_initialized[p.page]) return;
+
+        if (p.page === 'daily') {
+            // 凹みバッジは過去データから計算するので作り直す
+            dailyBadgeCache = {};
+            Promise.resolve(initDateSelectWithEvents()).then(filterAndRender);
+        } else if (p.page === 'analysis') {
+            invalidateCache(0);
+            initTrendMachineFilter();
+            loadTrendData();
+        } else if (p.page === 'island') {
+            IslandMap.render();
+        } else if (p.page === 'promotion') {
+            Promotion.renderOverview();
+        } else if (p.page === 'tokutei' || p.page === 'tenun' || p.page === 'ougi' ||
+                   p.page === 'zombie' || p.page === 'yokai') {
+            Promotion.render(p.page, p.param);
+        } else if (PAGES[p.page].onShow) {
+            PAGES[p.page].onShow(p.param);
+        }
+    }
+
+    // ----------------
     // 起動
     // ----------------
     function start() {
@@ -291,6 +319,7 @@ var Router = (function() {
     // ----------------
     return {
         start: start,
+        refresh: refresh,
         navigate: navigate,
         show: show,
         // デバッグ用

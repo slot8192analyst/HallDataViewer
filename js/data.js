@@ -221,7 +221,21 @@ function loadFilesList() {
 /**
  * 月別JSONファイルを読み込んでキャッシュに展開
  */
+// 読み込み中・読み込み済みの月（同じ月を二重に取得しないため）
+var monthlyRequests = {};
+
 function loadMonthlyJSON(filepath) {
+    if (!monthlyRequests[filepath]) {
+        monthlyRequests[filepath] = fetchMonthlyJSON(filepath).then(function(result) {
+            // 失敗した月は次の呼び出しで再取得できるようにする
+            if (!result.success) delete monthlyRequests[filepath];
+            return result;
+        });
+    }
+    return monthlyRequests[filepath];
+}
+
+function fetchMonthlyJSON(filepath) {
     return fetch(filepath)
         .then(function(response) {
             if (!response.ok) {
@@ -338,21 +352,19 @@ function loadInitialData() {
         updateLoadingProgress(5, 100, '位置データを読み込み中...');
         
         return loadPositionData().then(function() {
-            // 最新月（最大2ヶ月分）を読み込み
-            var initialFiles = monthlyFiles.slice(0, 2);
-            var loaded = 0;
+            // 最新月だけ読み込んで表示する（読めない・空の場合は1つ前の月へ）
+            var loadedCount = 0;
             
             function loadNext(index) {
-                if (index >= initialFiles.length) {
+                if (index >= monthlyFiles.length) {
                     return Promise.resolve();
                 }
                 
-                var file = initialFiles[index];
-                return loadMonthlyJSON(file).then(function() {
-                    loaded++;
-                    var progress = 10 + (loaded / initialFiles.length) * 90;
-                    updateLoadingProgress(progress, 100, file.split('/').pop() + ' 読み込み完了');
-                    return loadNext(index + 1);
+                var file = monthlyFiles[index];
+                return loadMonthlyJSON(file).then(function(result) {
+                    loadedCount = index + 1;
+                    if (!result.days) return loadNext(index + 1);
+                    updateLoadingProgress(100, 100, file.split('/').pop() + ' 読み込み完了');
                 });
             }
             
@@ -367,7 +379,7 @@ function loadInitialData() {
                 console.log('  機種数: ' + allMachines.size + '機種');
                 
                 loadingState.initialLoadComplete = true;
-                loadingState.loadedFiles = initialFiles.length;
+                loadingState.loadedFiles = loadedCount;
                 
                 return true;
             });
@@ -377,11 +389,11 @@ function loadInitialData() {
 
 /**
  * 残りのデータをバックグラウンドで読み込み
+ * 直近の集計（前日比・バッジなど）に使う前月を先に読み、その時点で一度画面を更新する
  */
 function loadRemainingDataInBackground() {
     return loadFilesList().then(function(monthlyFiles) {
-        // 最初の2ファイルは既に読み込み済み
-        var remainingFiles = monthlyFiles.slice(2);
+        var remainingFiles = monthlyFiles.slice(loadingState.loadedFiles);
         
         if (remainingFiles.length === 0) {
             loadingState.fullLoadComplete = true;
@@ -391,14 +403,26 @@ function loadRemainingDataInBackground() {
         
         console.log('バックグラウンド読み込み開始: ' + remainingFiles.length + 'ファイル');
         
-        showBackgroundLoadingIndicator(0, remainingFiles.length);
-        
+        var total = remainingFiles.length;
+        var alreadyLoaded = loadingState.loadedFiles;
         var startTime = performance.now();
         
-        // 並列で読み込み
-        return loadMultipleJSONParallel(remainingFiles, function(loaded, total) {
-            loadingState.loadedFiles = 2 + loaded;
+        showBackgroundLoadingIndicator(0, total);
+        
+        function onProgress(loaded) {
+            loadingState.loadedFiles = alreadyLoaded + loaded;
             showBackgroundLoadingIndicator(loaded, total);
+        }
+        
+        return loadMonthlyJSON(remainingFiles[0]).then(function() {
+            onProgress(1);
+            if (total === 1) return;
+            
+            return refreshUIAfterBackgroundLoad().then(function() {
+                return loadMultipleJSONParallel(remainingFiles.slice(1), function(loaded) {
+                    onProgress(1 + loaded);
+                });
+            });
         }).then(function() {
             // 日付順にソート
             CSV_FILES = sortFilesByDate(CSV_FILES, true);
@@ -414,45 +438,25 @@ function loadRemainingDataInBackground() {
             hideBackgroundLoadingIndicator();
             
             // UIを更新
-            refreshUIAfterBackgroundLoad();
+            return refreshUIAfterBackgroundLoad();
         });
     });
 }
 
 /**
- * バックグラウンド読み込み完了後のUI更新
+ * バックグラウンド読み込み後のUI更新
  */
 function refreshUIAfterBackgroundLoad() {
-    // 日付セレクターを更新
-    populateDateSelectors();
+    CSV_FILES = sortFilesByDate(CSV_FILES, true);
+    syncToStore();
     
-    // 機種フィルターを更新
-    populateMachineFilters();
-    
-    // 現在のタブに応じて更新
-    var activeTab = document.querySelector('.tab-btn.active');
-    if (activeTab) {
-        var tabName = activeTab.dataset.tab;
-        
-        if (tabName === 'trend') {
-            // トレンドタブの機種フィルターを更新
-            if (typeof initTrendMachineFilter === 'function') {
-                initTrendMachineFilter();
-            }
-        } else if (tabName === 'stats') {
-            // 統計タブのフィルターを更新
-            if (typeof updateStatsMachineFilter === 'function') {
-                updateStatsMachineFilter();
-            }
-        } else if (tabName === 'calendar') {
-            // カレンダーを再描画
-            if (typeof renderCalendar === 'function') {
-                renderCalendar();
-            }
-        }
-    }
-    
-    console.log('UI更新完了（バックグラウンド読み込み後）');
+    // 日付セレクターを更新してから、表示中のページを再描画
+    return populateDateSelectors().then(function() {
+        Router.refresh();
+        console.log('UI更新完了（バックグラウンド読み込み後）');
+    }).catch(function(e) {
+        console.error('UI更新に失敗:', e);
+    });
 }
 
 /**

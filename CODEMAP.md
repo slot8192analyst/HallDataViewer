@@ -1,6 +1,6 @@
 # CODEMAP — 軽量コード地図（自動生成・手編集禁止）
 
-生成: 2026-12-17 13:13 JST / `python3 tools/gen_codemap.py`
+生成: 2026-12-28 09:31 JST / `python3 tools/gen_codemap.py`
 
 ## 使い方（AIも人間もまずここを読む）
 
@@ -32,20 +32,20 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `css/components.css` | 1722 | ~13,465 | ⚠️部分のみ |
 | `js/calendar.js` | 973 | ~12,118 | ⚠️部分のみ |
 | `js/machinebadge.js` | 722 | ~11,426 | ⚠️部分のみ |
+| `events.json` | 1170 | ~11,380 | ⚠️部分のみ |
 | `css/style.css` | 1370 | ~10,898 | ⚠️部分のみ |
 | `js/hstag.js` | 849 | ~10,729 | ⚠️部分のみ |
-| `events.json` | 1050 | ~10,552 | ⚠️部分のみ |
 | `css/daily.css` | 1212 | ~9,940 | ⚠️部分のみ |
 | `css/aim.css` | 789 | ~8,554 | ⚠️部分のみ |
 | `css/analysis.css` | 909 | ~7,795 | ✅ |
 | `css/calendar.css` | 1027 | ~6,884 | ✅ |
-| `js/data.js` | 560 | ~6,357 | ✅ |
+| `js/data.js` | 564 | ~6,466 | ✅ |
 | `js/memo.js` | 428 | ~5,708 | ✅ |
 | `DESIGN.md` | 334 | ~4,860 | ✅ |
 | `CODEMAP.md` | 225 | ~4,667 | ✅ |
 | `css/island.css` | 680 | ~4,642 | ✅ |
 | `js/daily-state.js` | 355 | ~4,366 | ✅ |
-| `js/router.js` | 303 | ~3,708 | ✅ |
+| `js/router.js` | 332 | ~4,104 | ✅ |
 | `css/promotion.css` | 382 | ~3,537 | ✅ |
 | `css/machinebadge.css` | 422 | ~3,491 | ✅ |
 | `js/board.js` | 229 | ~3,420 | ✅ |
@@ -59,7 +59,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `js/chart.js` | 190 | ~2,358 | ✅ |
 | `js/config.js` | 166 | ~1,939 | ✅ |
 | `css/theme.css` | 132 | ~1,624 | ✅ |
-| `js/app.js` | 121 | ~1,313 | ✅ |
+| `js/app.js` | 133 | ~1,520 | ✅ |
 | `js/bottomsheet.js` | 97 | ~1,179 | ✅ |
 | `partials/island.html` | 64 | ~923 | ✅ |
 | `partials/calendar.html` | 50 | ~808 | ✅ |
@@ -71,7 +71,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 | `partials/promotion/ougi.html` | 3 | ~59 | ✅ |
 | `partials/promotion/tokutei.html` | 2 | ~28 | ✅ |
 
-**⛔ `data/*.json`（27ファイル） = 39.3MB / 概算 13,736,441 トークン**
+**⛔ `data/*.json`（27ファイル） = 40.6MB / 概算 14,182,747 トークン**
 
 → この中身を開くと1回で月間クレジットが消える。**絶対に Read しない。**
 　 集計は `jq` / `tools/peek.sh` を使う（トークン0）。スキーマは §3 にある。
@@ -86,7 +86,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 **`js/analysis.js`** 1229行/~20,796tok ⛔ 関数77個 — 公開 `window.trendDisplayData`
 　L1 データトレンドタブ（パフォーマンス最適化版） / L25 パフォーマンス: キャッシュ管理 / L51 データ列の設定 / L149 位置フィルター / L175 日付イベント情報 / L203 日付フィルター関連 / L295 フィルターパネル / L385 日付選択モーダル / L427 機種フィルター / L443 列表示・グラフ設定 / L481 メインデータ読み込み（3段階キャッシュ） / L588 Stage 1: 生データ収集 / L646 Stage 2: 集計 / L752 フィルター・ソート …他10件
 
-**`js/app.js`** 121行/~1,313tok 関数4個
+**`js/app.js`** 133行/~1,520tok 関数4個
 　L1 メイン初期化・タブ切り替え
 
 **`js/board.js`** 229行/~3,420tok 関数16個 — 公開 `window.Board`
@@ -110,7 +110,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 **`js/daily.js`** 2377行/~31,954tok ⛔ 関数85個
 　L1 日別データタブ / L19 数値フィルター（グループAND/OR方式） / L348 プレビュー更新 / L436 日別タブ状態管理 / L450 機械割計算 / L482 汎用モーダル開閉 / L496 機種フィルター / L540 列選択 / L618 機種内バッジ設定（モーダル内） / L795 表示列（統合グループ対応） / L909 日付ナビゲーション / L994 タグカウント表示 / L1011 テーブル スケルトン / スピナー / L1047 メインフィルター＆描画 …他7件
 
-**`js/data.js`** 560行/~6,357tok 関数29個
+**`js/data.js`** 564行/~6,466tok 関数31個
 　L1 データ読み込み・管理 / L36 仮想翌日（稼働中メモ用） / L143 ローディング制御 / L200 データ読み込み
 
 **`js/floating-nav.js`** 213行/~2,455tok 関数12個 — 公開 `window.FloatingNav`
@@ -134,7 +134,7 @@ tools/peek.sh dates 2026_08      # データの中身をトークン0で確認
 **`js/promotion.js`** 997行/~14,546tok ⚠️ 関数44個 — 公開 `window.Promotion`
 　L1 取材ページ共通モジュール（promotion.js） / L57 events 取得（ストア優先 → 無ければ自前 fetch してキャッシュ） / L96 日付・キャッシュ・データ抽出 / L149 集計ヘルパー / L182 その日の全台ランキング集計 / L253 描画エントリ（events を取得してから描く） / L275 開催日一覧（カード ＋ 対象機種マトリクス） / L365 対象機種マトリクス（縦:機種 × 横:開催日） / L449 全体マトリクス（4取材を1枚に統合） / L620 詳細ページ（テーブル＋サマリーバー） / L647 その日の全台ランキング描画 / L776 特定日ページ（tokutei） / L980 ユーティリティ
 
-**`js/router.js`** 303行/~3,708tok 関数21個 — 公開 `window.Router`
+**`js/router.js`** 332行/~4,104tok 関数22個 — 公開 `window.Router`
 　L1 ハッシュルーター（完全版 / パラメータ対応 #page/param） / L100 取材（promotion）
 
 **`js/utils.js`** 2209行/~24,200tok ⛔ 関数111個 — 公開 `window.HallData`

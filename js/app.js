@@ -88,6 +88,18 @@ async function init() {
         calendarMonth = now.getMonth() + 1;
     }
 
+    // 前回の選択日・URL指定の日が最新月より前なら、表示前にその月も読み込む
+    // （未読込のままだと最新日に置き換わってしまうため）
+    if (typeof DailyState !== 'undefined') {
+        const saved = /^data\/(\d{4}_\d{2})_\d{2}\.csv$/.exec(DailyState.get().dateFile || '');
+        if (saved) {
+            await loadMonthlyJSON('data/' + saved[1] + '.json');
+            CSV_FILES = sortFilesByDate(CSV_FILES, true);
+            syncToStore();
+            currentDateIndex = Math.max(0, getDisplayFiles().indexOf(DailyState.get().dateFile));
+        }
+    }
+
     // DailyState にデフォルト日付を設定（URL 指定がなければ最新日）
     if (typeof DailyState !== 'undefined') {
         DailyState.applyDefaultDate();
